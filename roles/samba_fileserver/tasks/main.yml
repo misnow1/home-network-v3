@@ -11,6 +11,10 @@
   ansible.builtin.meta: flush_handlers
   tags: [fileserver_configure, fileserver_join]
 
+- name: Configure smbd restart policy
+  ansible.builtin.include_tasks: restart_policy.yml
+  tags: [fileserver_configure, fileserver_restart_policy]
+
 - name: Configure winbind NSS/PAM and Samba services
   ansible.builtin.include_tasks: configure.yml
   tags: [fileserver_configure]

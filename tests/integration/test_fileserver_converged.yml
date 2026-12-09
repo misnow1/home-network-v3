@@ -15,6 +15,24 @@
           - ansible_facts.services['smbd.service'].state == 'running'
         fail_msg: smbd is not running
 
+    # Assert what systemd actually resolved, not just that the file is on disk.
+    - name: Query effective smbd restart policy
+      ansible.builtin.systemd:
+        name: smbd
+      register: smbd_restart_policy
+      changed_when: false
+      when: fileserver_smbd_restart_policy_manage | default(true) | bool
+
+    - name: Assert smbd restarts itself after a startup failure
+      ansible.builtin.assert:
+        that:
+          - smbd_restart_policy.status['Restart'] == 'on-failure'
+          - smbd_restart_policy.status['StartLimitBurst'] | int == fileserver_smbd_restart_start_limit_burst | default(10) | int
+        fail_msg: >-
+          smbd must restart on failure so a boot-time startup timeout does not
+          leave SMB down; systemd reports Restart={{ smbd_restart_policy.status['Restart'] }}
+      when: fileserver_smbd_restart_policy_manage | default(true) | bool
+
     - name: Assert winbind is running
       ansible.builtin.assert:
         that:

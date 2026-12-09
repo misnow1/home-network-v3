@@ -1,0 +1,20 @@
+# Ansible managed — roles/samba_fileserver. Local edits will be overwritten.
+# smbd restart policy.
+#
+# The packaged smbd unit is Type=notify with Restart=no. If smbd hangs during
+# startup at boot (observed: started alongside winbind, never signalled READY),
+# systemd kills it at the start timeout ("Failed with result 'timeout'") and
+# nothing retries, so SMB stays down until an operator restarts it by hand.
+#
+# Restart=on-failure covers the timeout result. The start limit still applies,
+# so a genuinely broken config fails the unit instead of looping.
+#
+# See docs/fileserver-runbook.md § smbd restart policy.
+
+[Unit]
+StartLimitIntervalSec={{ fileserver_smbd_restart_start_limit_interval_sec }}
+StartLimitBurst={{ fileserver_smbd_restart_start_limit_burst }}
+
+[Service]
+Restart=on-failure
+RestartSec={{ fileserver_smbd_restart_sec }}
