@@ -48,6 +48,33 @@ Re-run `fileserver.yml` twice — second run must report `changed=0`.
 | **smbd** | SMB share(s) — lab: single `labshare`; production kif: `[homes]`, `[archive]`, `[shared]`, `[media]`, `[paperless]` |
 | **wsdd** | Optional Windows network discovery when `fileserver_wsdd_enabled: true` |
 | **PAM** | `pam_winbind` + `pam_mkhomedir` for domain user homedirs |
+| **smbd restart policy** | systemd drop-in so smbd retries after a failed/timed-out start (see below) |
+
+## smbd restart policy
+
+The packaged `smbd` unit is `Type=notify` with `Restart=no`. If smbd hangs during
+startup at boot, systemd kills it at the 90s start timeout and nothing retries:
+
+```text
+smbd.service: start operation timed out. Terminating.
+smbd.service: Failed with result 'timeout'.
+```
+
+SMB then stays down (port 445 refuses connections) until someone restarts it. This
+happened on kif on 2026-12-08; a manual `systemctl restart smbd` came up instantly.
+The likeliest cause is a boot-time race with winbind/AD, but the logs only show
+the timeout. The role deploys `/etc/systemd/system/smbd.service.d/10-ansible-restart.conf`:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `fileserver_smbd_restart_policy_manage` | `true` | Deploy the drop-in (`false` removes it) |
+| `fileserver_smbd_restart_sec` | `15` | Seconds between retries |
+| `fileserver_smbd_restart_start_limit_interval_sec` | `600` | Start-limit window |
+| `fileserver_smbd_restart_start_limit_burst` | `10` | Attempts per window before the unit fails |
+
+The start limit is deliberate: a genuinely broken config fails the unit instead of
+looping. Same approach as the `samba-ad-dc` policy in [dc-runbook.md](dc-runbook.md).
+Apply alone with `--tags fileserver_restart_policy`.
 
 ## Identity model
 
