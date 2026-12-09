@@ -39,3 +39,14 @@ fileserver_wsdd_host: "{{ inventory_hostname_short | upper }}"
 # Lab inventory sets samba_workgroup / samba_realm in group_vars/all/vars.yml.
 samba_workgroup: LAB
 samba_realm: LAB.TEST
+
+# smbd restart policy. The packaged smbd unit is Type=notify with Restart=no, so a
+# start that hangs at boot (e.g. racing winbind/AD) hits the 90s start timeout and
+# leaves SMB down until an operator notices. See templates/smbd-restart.conf.j2
+# and docs/fileserver-runbook.md.
+fileserver_smbd_restart_policy_manage: true
+fileserver_smbd_restart_sec: 15
+# Burst/interval bound the retries so a genuinely broken config still fails the
+# unit rather than looping forever.
+fileserver_smbd_restart_start_limit_interval_sec: 600
+fileserver_smbd_restart_start_limit_burst: 10
