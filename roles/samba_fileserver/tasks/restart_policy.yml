@@ -1,0 +1,43 @@
+---
+# Make smbd survive a startup failure/timeout instead of staying down until an
+# operator notices. See defaults/main.yml and docs/fileserver-runbook.md.
+
+- name: Smbd restart policy | Manage smbd restart drop-in
+  when: fileserver_smbd_restart_policy_manage | bool
+  tags: [fileserver_configure, fileserver_restart_policy]
+  block:
+    - name: Smbd restart policy | Ensure drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/smbd.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Smbd restart policy | Deploy smbd restart drop-in
+      ansible.builtin.template:
+        src: smbd-restart.conf.j2
+        dest: /etc/systemd/system/smbd.service.d/10-ansible-restart.conf
+        owner: root
+        group: root
+        mode: "0644"
+      register: fileserver_smbd_restart_dropin
+
+- name: Smbd restart policy | Remove smbd restart drop-in
+  ansible.builtin.file:
+    path: /etc/systemd/system/smbd.service.d/10-ansible-restart.conf
+    state: absent
+  when: not (fileserver_smbd_restart_policy_manage | bool)
+  register: fileserver_smbd_restart_dropin_removed
+  tags: [fileserver_configure, fileserver_restart_policy]
+
+# systemd keeps the packaged Restart=no until unit files are re-read, so the
+# reload lives here: a tag-limited run must not leave the drop-in inert.
+- name: Smbd restart policy | Reload systemd unit files
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - not ansible_check_mode
+    - (fileserver_smbd_restart_dropin | default({}) is changed)
+      or (fileserver_smbd_restart_dropin_removed | default({}) is changed)
+  tags: [fileserver_configure, fileserver_restart_policy]
