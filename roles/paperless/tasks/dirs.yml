@@ -1,0 +1,34 @@
+---
+# consume/<user>/ is owned by the user (SMB writes as them), group g-paperless,
+# mode 0700 so other g-paperless members cannot read it. The Paperless/WebDAV
+# container UID gets access through POSIX ACLs (access + default).
+- name: Paperless | Consume root
+  ansible.builtin.file:
+    path: "{{ paperless_consume_root }}"
+    state: directory
+    owner: root
+    group: "{{ paperless_consume_group }}"
+    mode: "2775"
+
+- name: Paperless | Per-user consume directory
+  ansible.builtin.file:
+    path: "{{ paperless_consume_root }}/{{ item.name }}"
+    state: directory
+    owner: "{{ item.name }}"
+    group: "{{ paperless_consume_group }}"
+    mode: "2700"
+  loop: "{{ paperless_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Paperless | Container UID ACL on per-user directory
+  ansible.posix.acl:
+    path: "{{ paperless_consume_root }}/{{ item.0.name }}"
+    entity: "{{ paperless_container_uid }}"
+    etype: user
+    permissions: rwx
+    default: "{{ item.1 }}"
+    state: present
+  loop: "{{ paperless_users | product([false, true]) | list }}"
+  loop_control:
+    label: "{{ item.0.name }} default={{ item.1 }}"

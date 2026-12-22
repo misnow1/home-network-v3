@@ -104,3 +104,9 @@ mail_relay_secondary_target_ip: 192.168.1.16   # mail2.home.2123studios.com VM o
 # samba_dc_operator_gid: <same gidNumber as primary group>
 # samba_dc_operator_ssh_keys:
 #   - "ssh-ed25519 AAAA... you@laptop"
+
+# Read-only LDAP bind accounts (Paperless WebDAV group lookups).
+samba_dc_ldap_readers:
+  - name: svc-webdav-ldap
+    password: "{{ vault_svc_webdav_ldap_password }}"
+    description: Paperless WebDAV user and group lookups (read-only)

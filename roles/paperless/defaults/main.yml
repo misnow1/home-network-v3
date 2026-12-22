@@ -1,0 +1,76 @@
+---
+# Paperless-ngx stack on kif (Compose managed by Ansible) + scan-to-drive.
+# See docs/paperless-runbook.md.
+
+paperless_enabled: false
+paperless_install_root: /srv/docker/paperless
+paperless_compose_project: paperless
+
+# Host consume directory (also exported as the SMB [paperless] share).
+paperless_consume_root: /home/paperless/consume
+paperless_container_consume: /usr/src/paperless/consume
+paperless_container_uid: 1001
+paperless_container_gid: 10003
+paperless_consume_group: g-paperless
+
+# Files dropped at the consume root (no per-user subdirectory) belong to this user.
+paperless_default_owner: misnow1
+
+# Per-user consume subdirectories: consume/<name>/ -> documents owned by <name>.
+# The Paperless username must equal the AD sAMAccountName.
+#   paperless_users:
+#     - name: ctsnow
+paperless_users: []
+
+paperless_image: ghcr.io/paperless-ngx/paperless-ngx:latest
+paperless_url: https://paperless.2123studios.com
+# Proxy-facing bind (VLAN 4, ADR 002) — only proxy01 reaches this.
+paperless_web_bind: "192.168.7.152:8000"
+
+# paperless-gpt: only Paperless uses it; UI stays on the LAN.
+paperless_gpt_bind: "192.168.1.152:8080"
+paperless_gpt_public_url: "{{ paperless_url }}"
+paperless_gpt_allowed_cidrs:
+  - 192.168.1.0/24
+
+# --- Secrets (vault) --------------------------------------------------------
+paperless_secret_key: "{{ vault_paperless_secret_key | default('') }}"
+paperless_db_password: "{{ vault_paperless_db_password | default('paperless') }}"
+paperless_openai_api_key: "{{ vault_paperless_openai_api_key | default('') }}"
+# Token of a Paperless user that paperless-gpt authenticates as.
+paperless_gpt_api_token: "{{ vault_paperless_gpt_api_token | default('') }}"
+# Admin token Ansible uses for the REST API (users + workflows).
+paperless_admin_token: "{{ vault_paperless_admin_token | default('') }}"
+# Initial passwords for Paperless users that do not exist yet: {username: password}.
+paperless_initial_passwords: "{{ vault_paperless_initial_passwords | default({}) }}"
+
+# --- WebDAV (Apache httpd + mod_dav in the stack) ---------------------------
+paperless_webdav_enabled: true
+paperless_webdav_image: docker.io/library/httpd:2.4
+paperless_webdav_fqdn: scan.home.2123studios.com
+paperless_webdav_bind: "192.168.1.152:443"
+paperless_webdav_cert_dir: /etc/letsencrypt
+paperless_webdav_cert_name: "{{ paperless_webdav_fqdn }}"
+# Internal-only: home LAN + SD-WAN remote sites.
+paperless_webdav_allowed_cidrs:
+  - 192.168.1.0/24
+  - 192.168.33.0/24
+  - 192.168.65.0/24
+# LDAPS endpoint (DC VIP; cert SAN covers the name) and AD naming.
+paperless_webdav_ldap_host: ldap.home.2123studios.com
+paperless_webdav_ldap_base_dn: "DC=home,DC=2123studios,DC=com"
+paperless_webdav_ldap_upn_suffix: HOME.2123STUDIOS.COM
+paperless_webdav_ldap_ca_file: /etc/ssl/certs/ca-certificates.crt
+# Read-only bind account (created by samba_dc_ldap_readers) used for user + group lookups.
+paperless_webdav_ldap_bind_user: svc-webdav-ldap
+paperless_webdav_ldap_bind_password: "{{ vault_svc_webdav_ldap_password | default('') }}"
+# Members of this AD group may authenticate, in addition to being listed in paperless_users.
+paperless_webdav_ldap_group_dn: "CN={{ paperless_consume_group }},CN=Users,{{ paperless_webdav_ldap_base_dn }}"
+
+# --- Firewall ---------------------------------------------------------------
+paperless_manage_ufw: true
+paperless_ufw_interface: br0
+
+# --- Paperless REST API provisioning ---------------------------------------
+paperless_api_url: "http://{{ paperless_web_bind }}"
+paperless_manage_api: true

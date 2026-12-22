@@ -1,0 +1,73 @@
+---
+# Structural tests for the paperless role and playbook.
+
+- name: Structural — Paperless layout
+  hosts: localhost
+  gather_facts: false
+  vars:
+    repo_root: "{{ playbook_dir | dirname | dirname }}"
+    role_dir: "{{ repo_root }}/roles/paperless"
+  tasks:
+    - name: Paperless | assert playbook targets paperless group and role
+      ansible.builtin.shell: |
+        grep -q 'hosts: paperless' "{{ repo_root }}/playbooks/paperless.yml"
+        grep -q 'role: paperless' "{{ repo_root }}/playbooks/paperless.yml"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Paperless | assert compose template keeps secrets out of the file
+      ansible.builtin.shell: |
+        f="{{ role_dir }}/templates/docker-compose.yml.j2"
+        grep -q 'OPENAI_API_KEY: ${OPENAI_API_KEY}' "$f"
+        grep -q 'PAPERLESS_API_TOKEN: ${PAPERLESS_GPT_API_TOKEN}' "$f"
+        ! grep -E 'sk-proj|PAPERLESS_API_TOKEN: [0-9a-f]{20}' "$f"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Paperless | assert paperless-gpt is not bound to all interfaces
+      ansible.builtin.shell: |
+        ! grep -E '^\s*- "8080:8080"' "{{ role_dir }}/templates/docker-compose.yml.j2"
+        grep -q 'paperless_gpt_bind' "{{ role_dir }}/templates/docker-compose.yml.j2"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Paperless | assert WebDAV uses LDAPS and per-user Location
+      ansible.builtin.shell: |
+        f="{{ role_dir }}/templates/httpd.conf.j2"
+        grep -q 'ldaps://' "$f"
+        grep -q 'AuthLDAPBindDN' "$f"
+        grep -q 'Require ldap-group' "$f"
+        grep -q 'Require ldap-user {{ '{{' }} user.name {{ '}}' }}' "$f"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Paperless | assert WebDAV firewall is scoped by source CIDR
+      ansible.builtin.shell: |
+        grep -q 'src: "{{ '{{' }} item {{ '}}' }}"' "{{ role_dir }}/tasks/firewall.yml"
+        grep -q '192.168.33.0/24' "{{ role_dir }}/defaults/main.yml"
+        grep -q '192.168.65.0/24' "{{ role_dir }}/defaults/main.yml"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Paperless | assert per-user dirs use container-UID ACLs
+      ansible.builtin.shell: |
+        grep -q 'ansible.posix.acl' "{{ role_dir }}/tasks/dirs.yml"
+        grep -q 'default:' "{{ role_dir }}/tasks/dirs.yml"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Paperless | assert DC creates LDAP reader accounts without admin credentials
+      ansible.builtin.shell: |
+        f="{{ repo_root }}/roles/samba_dc/tasks/ldap_readers.yml"
+        grep -q 'samba-tool user create' "$f"
+        grep -q 'noexpiry' "$f"
+        grep -q 'ldap_readers.yml' "{{ repo_root }}/roles/samba_dc/tasks/converge.yml"
+      args:
+        executable: /bin/bash
+      changed_when: false

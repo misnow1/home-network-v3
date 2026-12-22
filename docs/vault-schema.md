@@ -60,6 +60,13 @@ Variables below are added as slices land. Placeholder exists for Slice 0.
 | `vault_ddns_shared_secret` | 9 | Bearer token for DDNS API (dhcp-script → DC) | `change-me-ddns-api` |
 | `vault_backup_repository_key` | 7 | Backup target encryption key | `change-me-backup-key` |
 | `vault_dreamhost_api_key` | 10 | Dreamhost API key (`dns-*`) for Certbot DNS-01 | production only |
+| `vault_paperless_secret_key` | 19+ | `PAPERLESS_SECRET_KEY` (copy the current value from `docker-compose.env`; changing it logs everyone out) | production kif |
+| `vault_paperless_db_password` | 19+ | MariaDB password for Paperless (defaults to the legacy `paperless`) | production kif |
+| `vault_paperless_openai_api_key` | 19+ | OpenAI key for paperless-gpt (rotate when migrating) | production kif |
+| `vault_paperless_gpt_api_token` | 19+ | Paperless API token for the user paperless-gpt authenticates as (rotate when migrating) | production kif |
+| `vault_paperless_admin_token` | 19+ | Paperless admin API token Ansible uses to ensure users and owner workflows | production kif |
+| `vault_svc_webdav_ldap_password` | 19+ | Password of AD account `svc-webdav-ldap` (read-only LDAP lookups for Paperless WebDAV); created by `samba_dc_ldap_readers` | production dc + kif |
+| `vault_paperless_initial_passwords` | 19+ | Map `{username: password}` used only when a Paperless user must be created | production kif |
 | `vault_mail_gmail_user` | 16 | Gmail address for internal mail relay SASL auth | production only |
 | `vault_mail_gmail_app_password` | 16 | Gmail app password for relay smarthost | production only |
 | `vault_mail_default_recipient` | 16 | Delivery target for root@*.home.2123studios.com | production only |
