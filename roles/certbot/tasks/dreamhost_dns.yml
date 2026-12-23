@@ -25,6 +25,14 @@
     mode: "0600"
   no_log: true
 
+- name: Certbot Dreamhost | Install DreamHost v1 API helper library
+  ansible.builtin.copy:
+    src: dreamhost-v1.sh
+    dest: /etc/letsencrypt/dreamhost-v1.sh
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Certbot Dreamhost | Deploy auth hooks
   ansible.builtin.template:
     src: "{{ item.src }}"
@@ -57,11 +65,12 @@
     that:
       - certbot_dreamhost_api_check.rc == 0
     fail_msg: >-
-      Dreamhost dns-list_records preflight failed.
+      Dreamhost v1 DNS API preflight failed.
       Output: {{ certbot_dreamhost_api_check.stdout | default('') | truncate(500) }}
       {{ certbot_dreamhost_api_check.stderr | default('') | truncate(500) }}
-      Confirm vault_dreamhost_api_key is correct, trimmed (no trailing newline), and
-      has dns-* permissions for 2123studios.com in Dreamhost.
+      Confirm vault_dreamhost_api_key is a DreamHost REST API v1 key (the legacy
+      ?cmd=dns-* API was retired and old keys are rejected), trimmed, with dns:read and
+      dns:write for {{ certbot_dreamhost_zone }}.
 
 - name: Certbot Dreamhost | Check whether certificate already exists
   ansible.builtin.stat:
