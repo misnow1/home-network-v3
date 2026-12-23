@@ -85,6 +85,34 @@ Drop a PDF in `consume/ctsnow/`, in the root, and via WebDAV; confirm owners `ct
 default owner, `ctsnow`. From a remote-site host the cert must validate; from the Internet
 the port must not answer.
 
+## Document visibility (per-user isolation)
+
+Paperless shows a document to its **owner**, to users/groups it is explicitly shared
+with, and to superusers. A document with **no owner is visible to every user holding
+the global `view_document` permission** (and editable by anyone with `change_document`),
+so it must never be left unowned.
+
+- New scans: the consume-root workflow assigns `paperless_default_owner`; per-user
+  workflows assign `consume/<user>/` to that user. Web/app uploads are owned by the uploader.
+- Non-superusers should have only view permissions (document, tag, correspondent,
+  document type, storage path, custom field, saved view, note, UI settings). Do not grant
+  `view_logentry`, `view_workflow`, `view_applicationconfiguration` or `view_sharelink`.
+- Audit for leaks (read-only, needs the admin token and `Host: webserver`):
+  `GET /api/documents/?owner__isnull=true` must return `count: 0`.
+- Check what a user can see without their password:
+  ```bash
+  docker exec paperless-webserver-1 python3 manage.py shell -c "
+  from django.contrib.auth.models import User
+  from documents.models import Document
+  from documents.permissions import permitted_object_ids
+  for u in User.objects.all():
+      print(u.username, permitted_object_ids(u, Document, 'view_document').count())"
+  ```
+- 2026-12-23 one-time fix: 46 unowned scanner documents (added 2026-09-14 to 2026-10-05) were
+  assigned to `misnow1`, and `ctsnow`'s global permissions were trimmed to view-only on
+  documents and their metadata. 8 documents are shared view-only from `misnow1` to `ctsnow`
+  on purpose. fgoodwin's "Cars" group (add/change/delete document and tag) was left as is.
+
 ## Troubleshooting
 
 | Symptom | Check |
