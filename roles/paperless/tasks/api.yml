@@ -13,23 +13,23 @@
 - name: Paperless API | Wait for API
   ansible.builtin.uri:
     url: "{{ paperless_api_url }}/api/"
-    headers:
-      Authorization: "Token {{ paperless_admin_token }}"
+    headers: "{{ paperless_api_headers }}"
     status_code: 200
   register: paperless_api_ready
   until: paperless_api_ready.status == 200
   retries: 30
   delay: 10
+  check_mode: false  # read-only; lets --check see real state
   changed_when: false
   no_log: true
 
 - name: Paperless API | List users
   ansible.builtin.uri:
     url: "{{ paperless_api_url }}/api/users/?page_size=1000"
-    headers:
-      Authorization: "Token {{ paperless_admin_token }}"
+    headers: "{{ paperless_api_headers }}"
     return_content: true
   register: paperless_api_users
+  check_mode: false  # read-only; lets --check see real state
   changed_when: false
   no_log: true
 
@@ -37,8 +37,7 @@
   ansible.builtin.uri:
     url: "{{ paperless_api_url }}/api/users/"
     method: POST
-    headers:
-      Authorization: "Token {{ paperless_admin_token }}"
+    headers: "{{ paperless_api_headers }}"
     body_format: json
     body:
       username: "{{ item.name }}"
@@ -54,20 +53,20 @@
 - name: Paperless API | Re-list users (ids)
   ansible.builtin.uri:
     url: "{{ paperless_api_url }}/api/users/?page_size=1000"
-    headers:
-      Authorization: "Token {{ paperless_admin_token }}"
+    headers: "{{ paperless_api_headers }}"
     return_content: true
   register: paperless_api_users_final
+  check_mode: false  # read-only; lets --check see real state
   changed_when: false
   no_log: true
 
 - name: Paperless API | List workflows
   ansible.builtin.uri:
     url: "{{ paperless_api_url }}/api/workflows/?page_size=1000"
-    headers:
-      Authorization: "Token {{ paperless_admin_token }}"
+    headers: "{{ paperless_api_headers }}"
     return_content: true
   register: paperless_api_workflows
+  check_mode: false  # read-only; lets --check see real state
   changed_when: false
   no_log: true
 
@@ -98,8 +97,7 @@
   ansible.builtin.uri:
     url: "{{ paperless_api_url }}/api/workflows/"
     method: POST
-    headers:
-      Authorization: "Token {{ paperless_admin_token }}"
+    headers: "{{ paperless_api_headers }}"
     body_format: json
     body:
       name: "{{ item.name }}"
@@ -125,8 +123,7 @@
   ansible.builtin.uri:
     url: "{{ paperless_api_url }}/api/workflows/{{ existing.id }}/"
     method: PATCH
-    headers:
-      Authorization: "Token {{ paperless_admin_token }}"
+    headers: "{{ paperless_api_headers }}"
     body_format: json
     body:
       order: "{{ item.order }}"

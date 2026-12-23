@@ -346,10 +346,10 @@ host_firewall_edge_published_ports:
 # See docs/paperless-runbook.md. Secrets live in vault (docs/vault-schema.md).
 paperless_enabled: true
 paperless_users:           # consume/<name>/ -> documents owned by Paperless user <name>
-  - name: misnow1
-  - name: fgoodwin
-  - name: ctsnow
-paperless_default_owner: misnow1
+  - name: user1
+  - name: user2
+  - name: user3
+paperless_default_owner: user1
 # WebDAV: LAN + SD-WAN sites only (Woodbine 192.168.33.0/24, Swanhollow 192.168.65.0/24).
 paperless_webdav_fqdn: scan.home.2123studios.com
 certbot_enabled: true

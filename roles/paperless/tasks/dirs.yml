@@ -29,6 +29,8 @@
     permissions: rwx
     default: "{{ item.1 }}"
     state: present
+  # In --check the directories above are not created yet, so the path is missing.
+  ignore_errors: "{{ ansible_check_mode }}"
   loop: "{{ paperless_users | product([false, true]) | list }}"
   loop_control:
     label: "{{ item.0.name }} default={{ item.1 }}"

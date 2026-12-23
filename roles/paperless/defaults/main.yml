@@ -74,3 +74,9 @@ paperless_ufw_interface: br0
 # --- Paperless REST API provisioning ---------------------------------------
 paperless_api_url: "http://{{ paperless_web_bind }}"
 paperless_manage_api: true
+# PAPERLESS_ALLOWED_HOSTS is "webserver", so API calls by IP get HTTP 400 unless the Host
+# header matches an allowed host.
+paperless_api_host_header: webserver
+paperless_api_headers:
+  Authorization: "Token {{ paperless_admin_token }}"
+  Host: "{{ paperless_api_host_header }}"
