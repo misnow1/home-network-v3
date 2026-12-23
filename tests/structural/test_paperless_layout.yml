@@ -71,3 +71,12 @@
       args:
         executable: /bin/bash
       changed_when: false
+
+    - name: Paperless | assert paperless-gpt runs as the Paperless container account
+      ansible.builtin.shell: |
+        f="{{ role_dir }}/templates/docker-compose.yml.j2"
+        grep -q 'PUID: "{{ '{{' }} paperless_container_uid {{ '}}' }}"' "$f"
+        grep -q 'PGID: "{{ '{{' }} paperless_container_gid {{ '}}' }}"' "$f"
+      args:
+        executable: /bin/bash
+      changed_when: false

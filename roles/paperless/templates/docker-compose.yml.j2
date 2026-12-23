@@ -44,6 +44,11 @@ services:
     image: icereed/paperless-gpt:latest
     restart: unless-stopped
     environment:
+      # The entrypoint starts as root, then drops to PUID/PGID (default 10001, which does
+      # not exist on the host). Match the Paperless container so /home/paperless/gpt is
+      # owned by one account.
+      PUID: "{{ paperless_container_uid }}"
+      PGID: "{{ paperless_container_gid }}"
       PAPERLESS_BASE_URL: http://webserver:8000
       PAPERLESS_API_TOKEN: ${PAPERLESS_GPT_API_TOKEN}
       PAPERLESS_PUBLIC_URL: {{ paperless_gpt_public_url }}
