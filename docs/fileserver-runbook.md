@@ -206,3 +206,10 @@ grep MAILADDR /etc/mdadm/mdadm.conf
 ```
 
 Each `fileserver.yml` converge on a RAID host sends a mdadm test email (`TestMessage`) to verify the relay chain end-to-end.
+
+## `[paperless]` per-user layout
+
+`consume/<username>/` is owned by that user (mode `2700`, group `g-paperless`) with a
+POSIX ACL granting the Paperless container UID access, so group members cannot read each
+other's pending scans. `hide unreadable = yes` hides other users' directories. Provisioned
+by `roles/paperless` — see [paperless-runbook.md](paperless-runbook.md).

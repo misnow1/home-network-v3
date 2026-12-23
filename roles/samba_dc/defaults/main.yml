@@ -29,6 +29,15 @@ samba_dc_dnsupdater_groups:
   - DnsAdmins
 samba_dc_dnsupdater_keytab_path: /var/lib/samba/private/dnsupdater.keytab
 
+# Read-only AD accounts for services that bind to LDAP (e.g. Apache mod_authnz_ldap
+# group lookups). Created locally on the DC with samba-tool; no group membership beyond
+# the default Domain Users, password never expires. Passwords come from vault.
+#   samba_dc_ldap_readers:
+#     - name: svc-webdav-ldap
+#       password: "{{ vault_svc_webdav_ldap_password }}"
+#       description: Paperless WebDAV group lookups
+samba_dc_ldap_readers: []
+
 samba_dc_reverse_zones: []
 
 samba_packages:
