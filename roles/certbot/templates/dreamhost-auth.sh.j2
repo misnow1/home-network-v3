@@ -6,7 +6,9 @@ ENV_FILE="/etc/letsencrypt/dreamhost.env"
 # shellcheck disable=SC1090
 source "${ENV_FILE}"
 
+# Legacy ?cmd=dns-* API is retired; this uses the REST API v1 (see dreamhost-v1.sh).
 : "${DREAMHOST_API_KEY:?missing in ${ENV_FILE}}"
+: "${DREAMHOST_ZONE:?missing in ${ENV_FILE}}"
 : "${CERTBOT_DOMAIN:?}"
 : "${CERTBOT_VALIDATION:?}"
 
@@ -14,33 +16,16 @@ PROPAGATION_SECONDS="${DREAMHOST_PROPAGATION_SECONDS:-120}"
 POLL_INTERVAL="${DREAMHOST_PROPAGATION_POLL_INTERVAL:-10}"
 SETTLE_SECONDS="${DREAMHOST_PROPAGATION_SETTLE_SECONDS:-15}"
 VALIDATION_RESOLVERS="${DREAMHOST_VALIDATION_RESOLVERS:-ns1.dreamhost.com ns2.dreamhost.com ns3.dreamhost.com}"
+# shellcheck disable=SC1091
+source /etc/letsencrypt/dreamhost-v1.sh
+dh_init
+
 RECORD="_acme-challenge.${CERTBOT_DOMAIN}"
-UNIQUE_ID="$(uuidgen)"
-tmp_body="$(mktemp)"
-trap 'rm -f "${tmp_body}"' EXIT
+REL_NAME="$(dh_rel_name "${RECORD}")"
 
-http_code="$(
-  curl -sS -G "https://api.dreamhost.com/" \
-    --data-urlencode "key=${DREAMHOST_API_KEY}" \
-    --data-urlencode "cmd=dns-add_record" \
-    --data-urlencode "format=json" \
-    --data-urlencode "unique_id=${UNIQUE_ID}" \
-    --data-urlencode "record=${RECORD}" \
-    --data-urlencode "type=TXT" \
-    --data-urlencode "value=${CERTBOT_VALIDATION}" \
-    --data-urlencode "comment=certbot-acme" \
-    -o "${tmp_body}" \
-    -w '%{http_code}'
-)"
+dh_add_txt "${REL_NAME}" "${CERTBOT_VALIDATION}"
 
-response="$(cat "${tmp_body}")"
-
-if [[ "${http_code}" != "200" ]] || ! grep -q '"result"[[:space:]]*:[[:space:]]*"success"' <<<"${response}"; then
-  echo "Dreamhost dns-add_record failed for ${RECORD} (HTTP ${http_code}): ${response}" >&2
-  exit 1
-fi
-
-echo "Dreamhost TXT added for ${RECORD}; polling ${VALIDATION_RESOLVERS} (up to ${PROPAGATION_SECONDS}s)"
+echo "Dreamhost TXT added for ${RECORD} (${REL_NAME} in ${DREAMHOST_ZONE}); polling ${VALIDATION_RESOLVERS} (up to ${PROPAGATION_SECONDS}s)"
 
 deadline=$(( $(date +%s) + PROPAGATION_SECONDS ))
 while true; do
