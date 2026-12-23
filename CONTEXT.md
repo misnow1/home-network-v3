@@ -13,3 +13,7 @@ An HTTP service on the domain controller that accepts lease notifications and pe
 ## dnsmasq hook
 
 A thin `dhcp-script` handler on the DHCP server (production router or lab libvirt dnsmasq) that forwards lease events to the DDNS API. It does not perform DNS updates itself.
+
+## Consume owner mapping
+
+Paperless ingests from `consume/<username>/`; a per-user "Consumption Started" workflow assigns that Paperless user as document owner. Files dropped at the consume root go to the default owner. Scanners write there over SMB (`[paperless]`) or the internal WebDAV endpoint, authenticating as the same AD user.

@@ -1,0 +1,36 @@
+---
+- name: Paperless | Validate configuration
+  ansible.builtin.assert:
+    that:
+      - docker_engine_enabled | default(false) | bool
+      - paperless_secret_key | length > 0
+      - paperless_gpt_api_token | length > 0
+      - paperless_openai_api_key | length > 0
+      - (not paperless_webdav_enabled | bool) or paperless_webdav_ldap_bind_password | length > 0
+      - paperless_users | length > 0
+      - paperless_default_owner | length > 0
+    fail_msg: >-
+      Paperless needs docker_engine_enabled, paperless_users, and vault values
+      vault_paperless_secret_key / _gpt_api_token / _openai_api_key. See docs/paperless-runbook.md.
+  when: paperless_enabled | bool
+  no_log: true
+
+- name: Paperless | Per-user consume directories
+  ansible.builtin.include_tasks: dirs.yml
+  when: paperless_enabled | bool
+
+- name: Paperless | Compose stack files
+  ansible.builtin.include_tasks: stack.yml
+  when: paperless_enabled | bool
+
+- name: Paperless | Firewall
+  ansible.builtin.include_tasks: firewall.yml
+  when:
+    - paperless_enabled | bool
+    - paperless_manage_ufw | bool
+
+- name: Paperless | REST API provisioning (users, owner workflows)
+  ansible.builtin.include_tasks: api.yml
+  when:
+    - paperless_enabled | bool
+    - paperless_manage_api | bool

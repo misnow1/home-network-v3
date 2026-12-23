@@ -140,11 +140,17 @@ all:
               dhcp4: true
               dhcp6: true
 
+    paperless:
+      hosts:
+        kif.example.home:
+
     certbot:
       children:
         dc:
         mail_relay:
       hosts:
+        # scan.<domain> (Paperless WebDAV) cert lives on kif.
+        kif.example.home:
         # Reverse proxy needs a SAN cert for every proxied FQDN (DNS-01 Dreamhost).
         proxy01.example.home:
 

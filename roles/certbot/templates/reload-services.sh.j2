@@ -33,3 +33,7 @@ if [[ -d "{{ certbot_deploy_hook_ddns_install_root }}" ]]; then
   )
 fi
 {% endif %}
+
+{% for cmd in certbot_deploy_hook_commands %}
+{{ cmd }}
+{% endfor %}

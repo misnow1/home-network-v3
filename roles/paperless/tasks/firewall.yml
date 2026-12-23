@@ -1,0 +1,23 @@
+---
+- name: Paperless | Allow WebDAV from LAN and SD-WAN sites
+  community.general.ufw:
+    rule: allow
+    port: "{{ paperless_webdav_bind.split(':')[-1] }}"
+    proto: tcp
+    interface: "{{ paperless_ufw_interface }}"
+    direction: in
+    src: "{{ item }}"
+    comment: home-network-v3 paperless webdav
+  loop: "{{ paperless_webdav_allowed_cidrs }}"
+  when: paperless_webdav_enabled | bool
+
+- name: Paperless | Allow paperless-gpt UI from LAN only
+  community.general.ufw:
+    rule: allow
+    port: "{{ paperless_gpt_bind.split(':')[-1] }}"
+    proto: tcp
+    interface: "{{ paperless_ufw_interface }}"
+    direction: in
+    src: "{{ item }}"
+    comment: home-network-v3 paperless-gpt
+  loop: "{{ paperless_gpt_allowed_cidrs }}"

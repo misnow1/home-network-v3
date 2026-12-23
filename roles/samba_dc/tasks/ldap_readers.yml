@@ -1,0 +1,61 @@
+---
+# Read-only LDAP bind accounts for services (see samba_dc_ldap_readers).
+# Mirrors dnsupdater.yml: runs locally against sam.ldb, no Administrator credential.
+# The check and create steps run on ONE DC (run_once): AD replicates the object, and
+# creating it on every DC in parallel produces a CNF: replication-conflict duplicate.
+
+- name: DC ldap readers | Check if domain is provisioned
+  ansible.builtin.stat:
+    path: /var/lib/samba/private/sam.ldb
+  register: samba_sam_ldb_readers
+  changed_when: false
+  when: samba_dc_ldap_readers | length > 0
+  tags: [samba_converge]
+
+- name: DC ldap readers | Require a password for each account
+  ansible.builtin.assert:
+    that:
+      - item.name | length > 0
+      - (item.password | default('')) | length > 0
+    fail_msg: "Set a vault password for LDAP reader {{ item.name }} (samba_dc_ldap_readers)."
+  loop: "{{ samba_dc_ldap_readers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: samba_dc_ldap_readers | length > 0
+  no_log: true
+  tags: [samba_converge]
+
+- name: DC ldap readers | Check whether each account exists
+  ansible.builtin.command: samba-tool user show {{ item.name | quote }}
+  register: samba_dc_ldap_reader_stat
+  changed_when: false
+  failed_when: false
+  loop: "{{ samba_dc_ldap_readers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  run_once: true
+  when:
+    - samba_dc_ldap_readers | length > 0
+    - samba_sam_ldb_readers.stat.exists
+  tags: [samba_converge]
+
+- name: DC ldap readers | Create missing accounts
+  ansible.builtin.shell: |
+    set -euo pipefail
+    samba-tool user create "{{ item.item.name }}" "${READER_PASSWORD}" \
+      --description="{{ item.item.description | default('LDAP reader (home-network-v3)') }}"
+    samba-tool user setexpiry "{{ item.item.name }}" --noexpiry
+  args:
+    executable: /bin/bash
+  environment:
+    READER_PASSWORD: "{{ item.item.password }}"
+  loop: "{{ samba_dc_ldap_reader_stat.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  run_once: true
+  when:
+    - samba_dc_ldap_readers | length > 0
+    - samba_sam_ldb_readers.stat.exists
+    - item.rc | default(0) != 0
+  no_log: true
+  tags: [samba_converge]

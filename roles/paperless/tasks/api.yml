@@ -1,0 +1,156 @@
+---
+# Idempotent Paperless provisioning through the REST API:
+#   - ensure a Paperless user exists for every paperless_users entry
+#   - one "Consumption Started" workflow per user assigning the owner from the
+#     consume subdirectory, plus a default workflow for the consume root.
+# Workflow order: later (higher) order wins, so per-user workflows run after the default.
+- name: Paperless API | Require admin token
+  ansible.builtin.assert:
+    that: paperless_admin_token | length > 0
+    fail_msg: "Set vault_paperless_admin_token (or set paperless_manage_api to false)."
+  no_log: true
+
+- name: Paperless API | Wait for API
+  ansible.builtin.uri:
+    url: "{{ paperless_api_url }}/api/"
+    headers: "{{ paperless_api_headers }}"
+    status_code: 200
+  register: paperless_api_ready
+  until: paperless_api_ready.status == 200
+  retries: 30
+  delay: 10
+  check_mode: false  # read-only; lets --check see real state
+  changed_when: false
+  no_log: true
+
+- name: Paperless API | List users
+  ansible.builtin.uri:
+    url: "{{ paperless_api_url }}/api/users/?page_size=1000"
+    headers: "{{ paperless_api_headers }}"
+    return_content: true
+  register: paperless_api_users
+  check_mode: false  # read-only; lets --check see real state
+  changed_when: false
+  no_log: true
+
+- name: Paperless API | Create missing users
+  ansible.builtin.uri:
+    url: "{{ paperless_api_url }}/api/users/"
+    method: POST
+    headers: "{{ paperless_api_headers }}"
+    body_format: json
+    body:
+      username: "{{ item.name }}"
+      password: "{{ paperless_initial_passwords[item.name] }}"
+      is_active: true
+    status_code: 201
+  loop: "{{ (paperless_users + [{'name': paperless_default_owner}]) | unique }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.name not in (paperless_api_users.json.results | map(attribute='username') | list)
+  no_log: true
+
+- name: Paperless API | Re-list users (ids)
+  ansible.builtin.uri:
+    url: "{{ paperless_api_url }}/api/users/?page_size=1000"
+    headers: "{{ paperless_api_headers }}"
+    return_content: true
+  register: paperless_api_users_final
+  check_mode: false  # read-only; lets --check see real state
+  changed_when: false
+  no_log: true
+
+- name: Paperless API | List workflows
+  ansible.builtin.uri:
+    url: "{{ paperless_api_url }}/api/workflows/?page_size=1000"
+    headers: "{{ paperless_api_headers }}"
+    return_content: true
+  register: paperless_api_workflows
+  check_mode: false  # read-only; lets --check see real state
+  changed_when: false
+  no_log: true
+
+- name: Paperless API | Build desired workflow list
+  ansible.builtin.set_fact:
+    paperless_desired_workflows: "{{ paperless_desired_workflows | default([]) + [item] }}"
+  loop:
+    - name: "Consume owner: default"
+      order: 0
+      path: "{{ paperless_container_consume }}/*"
+      owner: "{{ paperless_default_owner }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Paperless API | Add per-user workflows to desired list
+  ansible.builtin.set_fact:
+    paperless_desired_workflows: >-
+      {{ paperless_desired_workflows + [{
+        'name': 'Consume owner: ' ~ item.1.name,
+        'order': 10 + item.0,
+        'path': paperless_container_consume ~ '/' ~ item.1.name ~ '/*',
+        'owner': item.1.name}] }}
+  loop: "{{ range(paperless_users | length) | zip(paperless_users) | list }}"
+  loop_control:
+    label: "{{ item.1.name }}"
+
+- name: Paperless API | Create missing owner workflows
+  ansible.builtin.uri:
+    url: "{{ paperless_api_url }}/api/workflows/"
+    method: POST
+    headers: "{{ paperless_api_headers }}"
+    body_format: json
+    body:
+      name: "{{ item.name }}"
+      order: "{{ item.order }}"
+      enabled: true
+      triggers:
+        - type: 1          # Consumption Started
+          sources: [1]     # consume folder
+          filter_path: "{{ item.path }}"
+      actions:
+        - type: 1          # Assignment
+          assign_owner: >-
+            {{ (paperless_api_users_final.json.results
+                | selectattr('username', 'equalto', item.owner) | first).id }}
+    status_code: 201
+  loop: "{{ paperless_desired_workflows }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.name not in (paperless_api_workflows.json.results | map(attribute='name') | list)
+  no_log: true
+
+- name: Paperless API | Correct drifted owner workflows
+  ansible.builtin.uri:
+    url: "{{ paperless_api_url }}/api/workflows/{{ existing.id }}/"
+    method: PATCH
+    headers: "{{ paperless_api_headers }}"
+    body_format: json
+    body:
+      order: "{{ item.order }}"
+      enabled: true
+      triggers:
+        - id: "{{ existing.triggers[0].id }}"
+          type: 1
+          sources: [1]
+          filter_path: "{{ item.path }}"
+      actions:
+        - id: "{{ existing.actions[0].id }}"
+          type: 1
+          assign_owner: "{{ owner_id }}"
+    status_code: 200
+  vars:
+    existing: >-
+      {{ paperless_api_workflows.json.results | selectattr('name', 'equalto', item.name) | first }}
+    owner_id: >-
+      {{ (paperless_api_users_final.json.results | selectattr('username', 'equalto', item.owner) | first).id }}
+  loop: "{{ paperless_desired_workflows }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.name in (paperless_api_workflows.json.results | map(attribute='name') | list)
+    - >-
+      (paperless_api_workflows.json.results | selectattr('name', 'equalto', item.name) | first).triggers[0].filter_path != item.path
+      or (paperless_api_workflows.json.results | selectattr('name', 'equalto', item.name) | first).actions[0].assign_owner
+        != (paperless_api_users_final.json.results | selectattr('username', 'equalto', item.owner) | first).id
+      or (paperless_api_workflows.json.results | selectattr('name', 'equalto', item.name) | first).order != item.order
+  no_log: true
