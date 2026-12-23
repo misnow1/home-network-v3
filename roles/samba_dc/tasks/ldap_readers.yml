@@ -1,6 +1,8 @@
 ---
 # Read-only LDAP bind accounts for services (see samba_dc_ldap_readers).
 # Mirrors dnsupdater.yml: runs locally against sam.ldb, no Administrator credential.
+# The check and create steps run on ONE DC (run_once): AD replicates the object, and
+# creating it on every DC in parallel produces a CNF: replication-conflict duplicate.
 
 - name: DC ldap readers | Check if domain is provisioned
   ansible.builtin.stat:
@@ -31,6 +33,7 @@
   loop: "{{ samba_dc_ldap_readers }}"
   loop_control:
     label: "{{ item.name }}"
+  run_once: true
   when:
     - samba_dc_ldap_readers | length > 0
     - samba_sam_ldb_readers.stat.exists
@@ -49,6 +52,7 @@
   loop: "{{ samba_dc_ldap_reader_stat.results | default([]) }}"
   loop_control:
     label: "{{ item.item.name }}"
+  run_once: true
   when:
     - samba_dc_ldap_readers | length > 0
     - samba_sam_ldb_readers.stat.exists
