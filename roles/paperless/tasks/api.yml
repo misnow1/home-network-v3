@@ -149,7 +149,6 @@
   when:
     - item.name in (paperless_api_workflows.json.results | map(attribute='name') | list)
     - >-
-    - >-
       (paperless_api_workflows.json.results | selectattr('name', 'equalto', item.name) | first).triggers[0].filter_path != item.path
       or (paperless_api_workflows.json.results | selectattr('name', 'equalto', item.name) | first).actions[0].assign_owner
         != (paperless_api_users_final.json.results | selectattr('username', 'equalto', item.owner) | first).id

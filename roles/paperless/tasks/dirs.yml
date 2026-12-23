@@ -1,12 +1,15 @@
 ---
-# consume/<user>/ is owned by the user (SMB writes as them), group g-paperless,
-# mode 0700 so other g-paperless members cannot read it. The Paperless/WebDAV
-# container UID gets access through POSIX ACLs (access + default).
+# consume/<user>/ isolation is done with POSIX ACLs, not ownership: the Paperless
+# container re-chowns the consume tree to its own UID on every start, so file
+# ownership cannot be relied on. Access is granted by named-user ACL entries:
+#   - the user themself (SMB / WebDAV writes land here)
+#   - the container UID (Paperless consumes and deletes)
+# and nothing for the group (g-paperless members cannot read each other's scans).
 - name: Paperless | Consume root
   ansible.builtin.file:
     path: "{{ paperless_consume_root }}"
     state: directory
-    owner: root
+    owner: "{{ paperless_container_uid }}"
     group: "{{ paperless_consume_group }}"
     mode: "2775"
 
@@ -14,14 +17,29 @@
   ansible.builtin.file:
     path: "{{ paperless_consume_root }}/{{ item.name }}"
     state: directory
-    owner: "{{ item.name }}"
+    owner: "{{ paperless_container_uid }}"
     group: "{{ paperless_consume_group }}"
-    mode: "2700"
+    # With ACLs the group bits mirror the ACL mask (rwx from the entries below), so
+    # 2770 is the stable value; the real group entry is forced to --- afterwards.
+    mode: "2770"
   loop: "{{ paperless_users }}"
   loop_control:
     label: "{{ item.name }}"
 
-- name: Paperless | Container UID ACL on per-user directory
+- name: Paperless | No group access to per-user directories
+  ansible.posix.acl:
+    path: "{{ paperless_consume_root }}/{{ item.0.name }}"
+    etype: group
+    permissions: "---"
+    default: "{{ item.1 }}"
+    state: present
+  loop: "{{ paperless_users | product([false, true]) | list }}"
+  loop_control:
+    label: "{{ item.0.name }} default={{ item.1 }}"
+  # In --check the directories above are not created yet, so the path is missing.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Paperless | Container UID ACL on per-user directories
   ansible.posix.acl:
     path: "{{ paperless_consume_root }}/{{ item.0.name }}"
     entity: "{{ paperless_container_uid }}"
@@ -29,8 +47,20 @@
     permissions: rwx
     default: "{{ item.1 }}"
     state: present
-  # In --check the directories above are not created yet, so the path is missing.
-  ignore_errors: "{{ ansible_check_mode }}"
   loop: "{{ paperless_users | product([false, true]) | list }}"
   loop_control:
     label: "{{ item.0.name }} default={{ item.1 }}"
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Paperless | The user's own ACL on their directory
+  ansible.posix.acl:
+    path: "{{ paperless_consume_root }}/{{ item.0.name }}"
+    entity: "{{ item.0.name }}"
+    etype: user
+    permissions: rwx
+    default: "{{ item.1 }}"
+    state: present
+  loop: "{{ paperless_users | product([false, true]) | list }}"
+  loop_control:
+    label: "{{ item.0.name }} default={{ item.1 }}"
+  ignore_errors: "{{ ansible_check_mode }}"
