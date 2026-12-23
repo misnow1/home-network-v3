@@ -107,3 +107,10 @@ Revisit this document when:
 - Deploying edge VIP HA (Slice 28+) — update `host_firewall_edge_proxy_cidrs`
 - Changing who needs remote access (VPN vs public)
 - Changing 5G backup data plan or failover Traffic Rules
+
+## Internal-only, not on the edge
+
+| Service | Where | Notes |
+|---|---|---|
+| Paperless WebDAV scan drop | `https://scan.home.2123studios.com` (kif `192.168.1.152:443`) | AD auth; UFW allows only the home LAN and SD-WAN remote sites (`192.168.33.0/24`, `192.168.65.0/24`); no UniFi forward, no proxy01 vhost |
+| paperless-gpt UI | `http://192.168.1.152:8080` | LAN only; Paperless calls it internally |

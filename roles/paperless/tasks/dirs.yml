@@ -1,0 +1,66 @@
+---
+# consume/<user>/ isolation is done with POSIX ACLs, not ownership: the Paperless
+# container re-chowns the consume tree to its own UID on every start, so file
+# ownership cannot be relied on. Access is granted by named-user ACL entries:
+#   - the user themself (SMB / WebDAV writes land here)
+#   - the container UID (Paperless consumes and deletes)
+# and nothing for the group (g-paperless members cannot read each other's scans).
+- name: Paperless | Consume root
+  ansible.builtin.file:
+    path: "{{ paperless_consume_root }}"
+    state: directory
+    owner: "{{ paperless_container_uid }}"
+    group: "{{ paperless_consume_group }}"
+    mode: "2775"
+
+- name: Paperless | Per-user consume directory
+  ansible.builtin.file:
+    path: "{{ paperless_consume_root }}/{{ item.name }}"
+    state: directory
+    owner: "{{ paperless_container_uid }}"
+    group: "{{ paperless_consume_group }}"
+    # With ACLs the group bits mirror the ACL mask (rwx from the entries below), so
+    # 2770 is the stable value; the real group entry is forced to --- afterwards.
+    mode: "2770"
+  loop: "{{ paperless_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Paperless | No group access to per-user directories
+  ansible.posix.acl:
+    path: "{{ paperless_consume_root }}/{{ item.0.name }}"
+    etype: group
+    permissions: "---"
+    default: "{{ item.1 }}"
+    state: present
+  loop: "{{ paperless_users | product([false, true]) | list }}"
+  loop_control:
+    label: "{{ item.0.name }} default={{ item.1 }}"
+  # In --check the directories above are not created yet, so the path is missing.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Paperless | Container UID ACL on per-user directories
+  ansible.posix.acl:
+    path: "{{ paperless_consume_root }}/{{ item.0.name }}"
+    entity: "{{ paperless_container_uid }}"
+    etype: user
+    permissions: rwx
+    default: "{{ item.1 }}"
+    state: present
+  loop: "{{ paperless_users | product([false, true]) | list }}"
+  loop_control:
+    label: "{{ item.0.name }} default={{ item.1 }}"
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Paperless | The user's own ACL on their directory
+  ansible.posix.acl:
+    path: "{{ paperless_consume_root }}/{{ item.0.name }}"
+    entity: "{{ item.0.name }}"
+    etype: user
+    permissions: rwx
+    default: "{{ item.1 }}"
+    state: present
+  loop: "{{ paperless_users | product([false, true]) | list }}"
+  loop_control:
+    label: "{{ item.0.name }} default={{ item.1 }}"
+  ignore_errors: "{{ ansible_check_mode }}"

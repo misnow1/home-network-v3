@@ -1,0 +1,14 @@
+---
+- name: Paperless recreate stack # noqa: no-changed-when
+  ansible.builtin.command:
+    argv: [docker, compose, up, -d, --remove-orphans]
+    chdir: "{{ paperless_install_root }}"
+  when: paperless_enabled | bool
+
+- name: Paperless restart webdav # noqa: no-changed-when
+  ansible.builtin.command:
+    argv: [docker, compose, restart, webdav]
+    chdir: "{{ paperless_install_root }}"
+  when:
+    - paperless_enabled | bool
+    - paperless_webdav_enabled | bool
