@@ -94,6 +94,9 @@ fileserver_shares:
       - "@g-paperless"
     write_list:
       - "@g-paperless"
+    # Per-user subdirectories (0700) are owned by their user; hide the rest.
+    extra_options:
+      hide unreadable: "yes"
     manage_path:
       path: /home/paperless/consume
       owner: root
@@ -343,3 +346,20 @@ host_firewall_edge_published_ports:
   - 8000   # Paperless
   - 9091   # Transmission RPC (Authelia-protected via proxy)
   - 32400  # Plex
+
+# --- Paperless stack + scan-to-drive (playbooks/paperless.yml) ----------------
+# See docs/paperless-runbook.md. Secrets live in vault (docs/vault-schema.md).
+paperless_enabled: true
+paperless_users:           # consume/<name>/ -> documents owned by Paperless user <name>
+  - name: user1
+  - name: user2
+  - name: user3
+paperless_default_owner: user1
+# WebDAV: LAN + SD-WAN sites only (Woodbine 192.168.33.0/24, Swanhollow 192.168.65.0/24).
+paperless_webdav_fqdn: scan.home.2123studios.com
+certbot_enabled: true
+certbot_domains:
+  - scan.home.2123studios.com
+certbot_deploy_hook_reload_samba: false
+certbot_deploy_hook_commands:
+  - "cd /srv/docker/paperless && docker compose restart webdav || true"

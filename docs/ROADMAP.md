@@ -34,6 +34,7 @@ Canonical backlog for slices and deferred work. Update this file when scope chan
 | 10+ | Pi-hole / DNS forwarders | Dual Ubuntu Pi-hole VMs; AD forwarding, filtering, UCG DHCP, DDNS, and IPv4/IPv6 validation complete; production converge is idempotent — [pihole-runbook.md](pihole-runbook.md) |
 | 16 | Internal mail relay | Dual Postfix relays (`mail` + `mail2`); member fallback, AD DNS, production TLS, and primary-outage delivery verified; production converge is idempotent — [mail-relay-runbook.md](mail-relay-runbook.md) |
 | 19+ | Production fileserver (kif shares) | Ansible-managed `[homes]`, `[archive]`, `[shared]`, `[media]`, `[paperless]` + wsdd; production converge is idempotent and Windows mounts validated — [fileserver-runbook.md](fileserver-runbook.md) |
+| 19+ | Paperless multi-user scan-to-drive | Ansible-managed Paperless stack, per-user consume dirs → owner workflows, internal AD-authenticated WebDAV (`scan.home`) — **in progress** — [paperless-runbook.md](paperless-runbook.md) |
 
 **Platform policy:** Remaining non-Ubuntu VMs will be
 **repaved as Ubuntu** and converged with existing playbooks — not in-place migrated.

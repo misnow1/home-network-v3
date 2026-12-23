@@ -1,0 +1,28 @@
+---
+# Converge Paperless-ngx (Compose), per-user consume dirs, WebDAV scan endpoint,
+# and Paperless owner workflows. See docs/paperless-runbook.md.
+#
+# Order: baseline.yml, fileserver.yml (SMB [paperless] share + AD users),
+# certbot.yml (scan.home cert), then this playbook.
+# Safety: refuses production inventory unless -e allow_production=true.
+
+- name: Converge Paperless stack
+  hosts: paperless
+  become: true
+  pre_tasks:
+    - name: Paperless | refuse production inventory without opt-in
+      ansible.builtin.assert:
+        that:
+          - >-
+            inventory_dir is search('/lab')
+            or (allow_production | default(false) | bool)
+        fail_msg: >-
+          Refusing paperless against non-lab inventory without allow_production=true.
+          See docs/paperless-runbook.md.
+      tags: [always]
+
+  roles:
+    - role: docker_engine
+      tags: [docker_engine]
+    - role: paperless
+      tags: [paperless]

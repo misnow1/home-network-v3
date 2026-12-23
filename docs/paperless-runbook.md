@@ -1,0 +1,124 @@
+# Paperless multi-user scan-to-drive runbook
+
+Paperless-ngx on **kif** (`/srv/docker/paperless`) is managed by `roles/paperless`
+(`playbooks/paperless.yml`). Scanners drop files into per-user consume subdirectories over
+**SMB** (`\\kif\paperless\<user>`) or **WebDAV** (`https://scan.home.2123studios.com/<user>/`);
+Paperless assigns the document owner from the subdirectory name.
+
+See also: [fileserver-runbook.md](fileserver-runbook.md), [certbot-runbook.md](certbot-runbook.md),
+[edge-access-model.md](edge-access-model.md), [vault-schema.md](vault-schema.md).
+
+## Architecture
+
+| Piece | Detail |
+|---|---|
+| Stack | Compose project `paperless` — webserver, MariaDB, Redis, paperless-gpt, `webdav` |
+| Volumes | `paperless_{data,media,trash,dbdata,redisdata}` (names preserved; already in backup vars) |
+| Consume | `/home/paperless/consume/<user>/` → owner `<user>`; root → `paperless_default_owner` |
+| Isolation | Dir `<user>:g-paperless` `2700` + ACL for container UID 1001; WebDAV `Require ldap-user` per path |
+| WebDAV | Apache httpd + mod_dav, LDAPS bind as the user (`ldap.home`), TLS cert for `scan.home` |
+| Reachability | UFW on `br0`: 443 from LAN + SD-WAN CIDRs only; 8080 (paperless-gpt) LAN only; 8000 stays on VLAN 4 for proxy01 |
+
+WebDAV requires **both** AD membership in `g-paperless` and an entry in `paperless_users`.
+Apache binds as `svc-webdav-ldap` (read-only AD account created by `samba_dc_ldap_readers`,
+password `vault_svc_webdav_ldap_password`) to look up users and group membership.
+
+## Prerequisites (manual)
+
+1. **AD attributes/group.** Users need RFC2307 attributes and `g-paperless` membership
+   (`ctsnow` currently does not resolve on kif):
+   ```bash
+   samba-tool user addunixattrs ctsnow <uid> --gid-number=<gid>   # match fgoodwin's scheme
+   samba-tool group addmembers g-paperless misnow1,fgoodwin,ctsnow
+   getent passwd ctsnow; id ctsnow          # on kif
+   ```
+2. **DNS:** `scan.home.2123studios.com A 192.168.1.152` (and remote-site resolvers via AD DNS).
+3. **LDAP reader account:** set `samba_dc_ldap_readers` (see `group_vars/dc/vars.yml.example`)
+   and run `dc-converge.yml --limit dc`. Confirm the group DN (default
+   `CN=g-paperless,CN=Users,DC=home,DC=2123studios,DC=com`):
+   `samba-tool group show g-paperless | grep dn` and override `paperless_webdav_ldap_group_dn` if it differs.
+   (Production, confirmed: `CN=g-paperless,CN=Users,DC=home,DC=2123studios,DC=com` — the default.)
+4. **Vault:** add the `vault_paperless_*` keys. Use the existing `PAPERLESS_SECRET_KEY`.
+   **Rotate** the OpenAI key and paperless-gpt API token (the old values were stored in
+   plaintext); create an admin API token for Ansible. Revoke the old ones afterwards.
+5. **Backup before cutover:**
+   ```bash
+   docker compose -f /srv/docker/paperless/docker-compose.yml exec webserver document_exporter ../export
+   cp -a /srv/docker/paperless /srv/docker/paperless.pre-ansible
+   ```
+6. **Inventory:** add `kif` to a `paperless` group in `hosts.yml` and to `certbot`; copy the new
+   variables from `host_vars/kif…/vars.yml.example`.
+
+## Converge
+
+```bash
+ansible-playbook playbooks/fileserver.yml  --limit kif.home.2123studios.com
+ansible-playbook playbooks/certbot.yml     --limit kif.home.2123studios.com
+ansible-playbook playbooks/paperless.yml   --limit kif.home.2123studios.com -e allow_production=true --check --diff
+ansible-playbook playbooks/paperless.yml   --limit kif.home.2123studios.com -e allow_production=true
+```
+
+## Onboard a user
+
+1. AD account with unix attributes, in `g-paperless`.
+2. Add `- name: <user>` to `paperless_users`; set `vault_paperless_initial_passwords.<user>` if
+   the Paperless user does not exist.
+3. Re-run the playbook (creates dir + ACL, Paperless user, owner workflow, WebDAV `<Location>`).
+
+## Scanner settings
+
+| Protocol | Settings |
+|---|---|
+| WebDAV | `https://scan.home.2123studios.com/<user>/`, AD username/password, TLS on |
+| SMB | `\\kif.home.2123studios.com\paperless\<user>`, AD credentials (`HOME\<user>`) |
+
+If a scanner cannot trust Let's Encrypt, import ISRG Root X1 or use SMB.
+
+## Verify
+
+```bash
+ss -tlnp | grep -E ':(443|8080|8000)\b'
+curl -u ctsnow -T t.pdf https://scan.home.2123studios.com/ctsnow/    # 201
+curl -u ctsnow -T t.pdf https://scan.home.2123studios.com/fgoodwin/  # 401
+```
+Drop a PDF in `consume/ctsnow/`, in the root, and via WebDAV; confirm owners `ctsnow`, the
+default owner, `ctsnow`. From a remote-site host the cert must validate; from the Internet
+the port must not answer.
+
+## Document visibility (per-user isolation)
+
+Paperless shows a document to its **owner**, to users/groups it is explicitly shared
+with, and to superusers. A document with **no owner is visible to every user holding
+the global `view_document` permission** (and editable by anyone with `change_document`),
+so it must never be left unowned.
+
+- New scans: the consume-root workflow assigns `paperless_default_owner`; per-user
+  workflows assign `consume/<user>/` to that user. Web/app uploads are owned by the uploader.
+- Non-superusers should have only view permissions (document, tag, correspondent,
+  document type, storage path, custom field, saved view, note, UI settings). Do not grant
+  `view_logentry`, `view_workflow`, `view_applicationconfiguration` or `view_sharelink`.
+- Audit for leaks (read-only, needs the admin token and `Host: webserver`):
+  `GET /api/documents/?owner__isnull=true` must return `count: 0`.
+- Check what a user can see without their password:
+  ```bash
+  docker exec paperless-webserver-1 python3 manage.py shell -c "
+  from django.contrib.auth.models import User
+  from documents.models import Document
+  from documents.permissions import permitted_object_ids
+  for u in User.objects.all():
+      print(u.username, permitted_object_ids(u, Document, 'view_document').count())"
+  ```
+- 2026-12-23 one-time fix: 46 unowned scanner documents (added 2026-09-14 to 2026-10-05) were
+  assigned to `misnow1`, and `ctsnow`'s global permissions were trimmed to view-only on
+  documents and their metadata. 8 documents are shared view-only from `misnow1` to `ctsnow`
+  on purpose. fgoodwin's "Cars" group (add/change/delete document and tag) was left as is.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| `getent passwd <user>` empty | RFC2307 attributes missing in AD |
+| WebDAV 401 for a valid user | `docker compose logs webdav`; LDAPS reachable; user in `paperless_users` and in the AD group; bind password and `paperless_webdav_ldap_group_dn` correct |
+| File stays in consume | container UID ACL (`getfacl consume/<user>`); `docker compose logs webserver` |
+| Wrong owner | workflow order — per-user workflows (order ≥ 10) must follow the default (0) |
+| Workflow API errors after an upgrade | Paperless workflow API shape changed; adjust `tasks/api.yml` |

@@ -1,0 +1,104 @@
+# {{ ansible_managed }}
+# Paperless-ngx + MariaDB + Redis + paperless-gpt + WebDAV scan endpoint.
+services:
+  broker:
+    image: docker.io/library/redis:8
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+  db:
+    image: docker.io/library/mariadb:11
+    restart: unless-stopped
+    volumes:
+      - dbdata:/var/lib/mysql
+    environment:
+      MARIADB_HOST: paperless
+      MARIADB_DATABASE: paperless
+      MARIADB_USER: paperless
+      MARIADB_PASSWORD: ${PAPERLESS_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${PAPERLESS_DB_PASSWORD}
+  webserver:
+    image: {{ paperless_image }}
+    restart: unless-stopped
+    depends_on:
+      - db
+      - broker
+    ports:
+      - "{{ paperless_web_bind }}:8000"
+    volumes:
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+      - /home/paperless/export:/usr/src/paperless/export
+      - {{ paperless_consume_root }}:{{ paperless_container_consume }}
+      - trash:/usr/src/paperless/media/trash
+      - /home/paperless/scripts:/usr/src/paperless/scripts
+    env_file: docker-compose.env
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBENGINE: mariadb
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_DBPASS: ${PAPERLESS_DB_PASSWORD}
+      PAPERLESS_DBPORT: 3306
+  paperless-gpt:
+    image: icereed/paperless-gpt:latest
+    restart: unless-stopped
+    environment:
+      # The entrypoint starts as root, then drops to PUID/PGID (default 10001, which does
+      # not exist on the host). Match the Paperless container so /home/paperless/gpt is
+      # owned by one account.
+      PUID: "{{ paperless_container_uid }}"
+      PGID: "{{ paperless_container_gid }}"
+      PAPERLESS_BASE_URL: http://webserver:8000
+      PAPERLESS_API_TOKEN: ${PAPERLESS_GPT_API_TOKEN}
+      PAPERLESS_PUBLIC_URL: {{ paperless_gpt_public_url }}
+      MANUAL_TAG: "paperless-gpt"
+      AUTO_TAG: "paperless-gpt-auto"
+      LLM_PROVIDER: "openai"
+      LLM_MODEL: "gpt-4o"
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OCR_PROVIDER: "llm"
+      VISION_LLM_PROVIDER: "openai"
+      VISION_LLM_MODEL: "gpt-4o"
+      OCR_PROCESS_MODE: "image"
+      PDF_SKIP_EXISTING_OCR: "false"
+      CREATE_LOCAL_HOCR: "true"
+      LOCAL_HOCR_PATH: "/app/hocr"
+      CREATE_LOCAL_PDF: "true"
+      LOCAL_PDF_PATH: "/app/pdf"
+      PDF_UPLOAD: "true"
+      PDF_REPLACE: "false"
+      PDF_COPY_METADATA: "true"
+      PDF_OCR_TAGGING: "true"
+      PDF_OCR_COMPLETE_TAG: "paperless-gpt-ocr-complete"
+      AUTO_OCR_TAG: "paperless-gpt-ocr-auto"
+      OCR_LIMIT_PAGES: "5"
+      LOG_LEVEL: "info"
+    volumes:
+      - ./prompts:/app/prompts
+      - /home/paperless/gpt/hocr:/app/hocr
+      - /home/paperless/gpt/pdf:/app/pdf
+    ports:
+      - "{{ paperless_gpt_bind }}:8080"
+    depends_on:
+      - webserver
+{% if paperless_webdav_enabled | bool %}
+  webdav:
+    # Internal-only scan endpoint; AD auth via LDAPS, writes into the consume dir.
+    image: {{ paperless_webdav_image }}
+    restart: unless-stopped
+    ports:
+      - "{{ paperless_webdav_bind }}:8443"
+    volumes:
+      - ./webdav/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+      - {{ paperless_webdav_cert_dir }}:/certs:ro
+      - {{ paperless_consume_root }}:/dav
+    tmpfs:
+      - /tmp
+{% endif %}
+volumes:
+  data:
+  media:
+  trash:
+  dbdata:
+  redisdata:
