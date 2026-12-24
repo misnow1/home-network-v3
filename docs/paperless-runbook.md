@@ -85,6 +85,17 @@ Drop a PDF in `consume/ctsnow/`, in the root, and via WebDAV; confirm owners `ct
 default owner, `ctsnow`. From a remote-site host the cert must validate; from the Internet
 the port must not answer.
 
+The `webdav` workers must not run as root. After a converge, the parent `httpd` process is
+uid 0 and every child is `paperless_container_uid`, with no `AH02155` in the log:
+
+```bash
+docker top paperless-webdav-1 -eo uid,pid,ppid,comm
+docker compose -f /srv/docker/paperless/docker-compose.yml logs webdav | grep AH02155   # no new lines
+```
+
+Apache needs a name for that uid to drop privileges, and the container cannot see AD accounts,
+so the role mounts its own `/etc/passwd` (`webdav/passwd`).
+
 ## Document visibility (per-user isolation)
 
 Paperless shows a document to its **owner**, to users/groups it is explicitly shared

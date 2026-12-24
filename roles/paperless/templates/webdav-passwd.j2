@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+# /etc/passwd for the webdav container. Apache needs a name for `User #{{ paperless_container_uid }}` to
+# drop privileges; containers do not see the host's accounts (or winbind).
+root:x:0:0:root:/root:/bin/sh
+www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin
+paperless:x:{{ paperless_container_uid }}:{{ paperless_container_gid }}:paperless:/nonexistent:/usr/sbin/nologin
