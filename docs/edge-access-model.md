@@ -82,6 +82,7 @@ Implementation when tightening:
 
 | Control | Where |
 |---|---|
+| CrowdSec WAF + banning | `roles/crowdsec` on proxy01 — [crowdsec-runbook.md](crowdsec-runbook.md) |
 | nginx TLS + rate limits | `roles/reverse_proxy` on proxy01, `reverse_proxy_rate_limit_zones` |
 | Authelia forward-auth | `auth_required: true` in `reverse_proxy_sites` |
 | kif host firewall | `host_firewall_enabled` + edge vars in kif host_vars — [host-firewall-runbook.md](host-firewall-runbook.md) |

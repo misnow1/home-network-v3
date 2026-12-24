@@ -189,6 +189,36 @@ run_reverse_proxy_integration() {
   "${ROOT}/scripts/lab/vm-destroy.sh" "${LAB_DC_HOST}"
 }
 
+run_crowdsec_integration() {
+  local state
+  log_info "Integration VM lifecycle for ${LAB_HOST} (slice=crowdsec)"
+  "${ROOT}/scripts/lab/vm-destroy.sh" "${LAB_HOST}" || true
+  "${ROOT}/scripts/lab/vm-create.sh" "${LAB_HOST}"
+  "${ROOT}/scripts/lab/wait-ssh.sh" "${LAB_HOST}"
+
+  run_ansible_playbook "${ROOT}" playbooks/baseline.yml --limit "${LAB_HOST}"
+  run_ansible_playbook "${ROOT}" playbooks/reverse-proxy.yml --limit "${LAB_HOST}"
+
+  # Observe, enforce, roll back, then re-enable: each converged twice and probed.
+  for state in \
+    "crowdsec_enforce=false" \
+    "crowdsec_enforce=true" \
+    "crowdsec_enabled=false" \
+    "crowdsec_enabled=true"; do
+    log_info "Converging CrowdSec on ${LAB_HOST} (${state}, first run)"
+    run_ansible_playbook "${ROOT}" playbooks/crowdsec.yml --limit "${LAB_HOST}" -e "${state}"
+
+    log_info "Converging CrowdSec on ${LAB_HOST} (${state}, idempotency check)"
+    assert_ansible_playbook_idempotent "${ROOT}" playbooks/crowdsec.yml --limit "${LAB_HOST}" -e "${state}"
+
+    log_info "Running CrowdSec behaviour assertions (${state})"
+    run_ansible_playbook "${ROOT}" tests/integration/test_crowdsec_converged.yml --limit "${LAB_HOST}" -e "${state}"
+  done
+
+  log_info "Destroying integration test VM ${LAB_HOST}"
+  "${ROOT}/scripts/lab/vm-destroy.sh" "${LAB_HOST}"
+}
+
 run_hypervisor_integration() {
   log_info "Integration VM lifecycle for ${LAB_HOST} (slice=hypervisor)"
   "${ROOT}/scripts/lab/vm-destroy.sh" "${LAB_HOST}" || true
@@ -361,10 +391,9 @@ main() {
   log_info "Ensuring lab storage directories (local disk, not NFS home)"
   "${ROOT}/scripts/lab/dirs-ensure.sh"
 
-  if [[ "${INTEGRATION_SLICE:-}" == "dhcp_ddns" ]]; then
-    log_info "Ensuring dhcp-ddns hook before libvirt network (dhcp-script dependency)"
-    "${ROOT}/scripts/lab/ddns-hook-ensure.sh"
-  fi
+  # The lab network always runs the hook as dhcp-script and will not start without its env file.
+  log_info "Ensuring dhcp-ddns hook before libvirt network (dhcp-script dependency)"
+  "${ROOT}/scripts/lab/ddns-hook-ensure.sh"
 
   log_info "Ensuring lab libvirt network"
   "${ROOT}/scripts/lab/network-ensure.sh"
@@ -419,6 +448,9 @@ main() {
       ;;
     reverse_proxy)
       run_reverse_proxy_integration
+      ;;
+    crowdsec)
+      run_crowdsec_integration
       ;;
     hypervisor)
       run_hypervisor_integration

@@ -1,0 +1,28 @@
+---
+- name: CrowdSec | Install and configure
+  when: crowdsec_enabled | bool
+  tags: [crowdsec]
+  block:
+    - name: CrowdSec | Configure apt repository
+      ansible.builtin.include_tasks: repo.yml
+
+    - name: CrowdSec | Install engine
+      ansible.builtin.include_tasks: install.yml
+
+    - name: CrowdSec | Configure engine
+      ansible.builtin.include_tasks: engine.yml
+
+    - name: CrowdSec | Configure AppSec
+      ansible.builtin.include_tasks: appsec.yml
+
+    # Engine changes must be live before the bouncer starts asking it questions.
+    - name: CrowdSec | Apply engine changes
+      ansible.builtin.meta: flush_handlers
+
+    - name: CrowdSec | Configure nginx bouncer
+      ansible.builtin.include_tasks: bouncer.yml
+
+- name: CrowdSec | Remove enforcement
+  ansible.builtin.include_tasks: remove.yml
+  when: not (crowdsec_enabled | bool)
+  tags: [crowdsec]

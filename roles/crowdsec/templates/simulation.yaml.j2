@@ -1,0 +1,3 @@
+# {{ ansible_managed }}
+# true = scenarios raise alerts but their bans are not enforced.
+simulation: {{ (not (crowdsec_enforce | bool)) | lower }}

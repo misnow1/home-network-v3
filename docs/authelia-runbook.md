@@ -66,15 +66,22 @@ access_control:
     - domain: auth.2123studios.com
       policy: bypass
     - domain: guacamole.2123studios.com
-      policy: one_factor
+      policy: two_factor
       subject:
         - "group:domain users"
     - domain:
         - bastion.2123studios.com
         - kif.2123studios.com
       resources:
-        - "^/guacamole/.*"
-        - "^/transmission/.*"
+        - "^/guacamole([/?].*)?$"
+      policy: two_factor
+      subject:
+        - "group:domain users"
+    - domain:
+        - bastion.2123studios.com
+        - kif.2123studios.com
+      resources:
+        - "^/transmission([/?].*)?$"
       policy: one_factor
       subject:
         - "group:domain users"
@@ -91,15 +98,10 @@ sudo nano /srv/docker/authelia/config/configuration.yml
 cd /srv/docker/authelia && sudo docker compose up -d
 ```
 
-### MFA (recommended)
+### MFA
 
-Guacamole grants remote desktop into the LAN — require **two_factor** for Guacamole
-rules above when TOTP/WebAuthn is configured for your users:
-
-```yaml
-    - domain: guacamole.2123studios.com
-      policy: two_factor
-```
+Guacamole grants remote desktop into the LAN, so every hostname that serves it uses
+**two_factor** (above). Enroll TOTP or WebAuthn for your users before applying the rules.
 
 Review Authelia registration policy and ensure admin-capable AD accounts use MFA.
 Password-only AD auth behind Authelia is weaker than Kerberos SSH on the bastion.

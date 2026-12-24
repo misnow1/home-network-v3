@@ -45,6 +45,11 @@ Runs are logged under `logs/prod-run-*.log`.
 
 Tier 2 CI runs `./scripts/test-prod-safety.sh` to verify wrapper guardrails without a real production inventory.
 
+## Edge protection
+
+On the reverse proxy, run `playbooks/crowdsec.yml` after `reverse-proxy.yml` — see
+[crowdsec-runbook.md](crowdsec-runbook.md).
+
 ## Destructive playbooks
 
 Playbooks that create or rebuild directory services (for example `dc-bootstrap.yml`) must:
