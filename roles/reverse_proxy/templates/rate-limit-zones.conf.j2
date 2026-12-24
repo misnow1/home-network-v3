@@ -1,5 +1,8 @@
 # {{ ansible_managed }}
 # Rate limit zones for reverse proxy vhosts.
+
+# Tell throttled clients so (nginx defaults to 503, which reads as an outage).
+limit_req_status 429;
 {% for zone in reverse_proxy_rate_limit_zones %}
 
 limit_req_zone $binary_remote_addr zone={{ zone.name }}:{{ zone.size | default('10m') }} rate={{ zone.rate }};
