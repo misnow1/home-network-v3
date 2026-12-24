@@ -1,0 +1,34 @@
+---
+# CrowdSec engine + AppSec WAF + nginx bouncer for the reverse proxy.
+# See docs/crowdsec-runbook.md.
+
+# false removes the nginx bouncer and stops the engine (rollback), if present.
+crowdsec_enabled: false
+
+# false = observe: scenarios run in simulation and AppSec only logs.
+# Community blocklist bans and manual bans are enforced in both modes.
+crowdsec_enforce: false
+
+# Send attacker IP, scenario and timestamp to CrowdSec. Sharing earns the larger
+# community blocklist; false disconnects the Central API, blocklist included.
+crowdsec_share_signals: true
+
+# Never banned by log scenarios. Mirrors the LAN + SD-WAN ranges used elsewhere.
+crowdsec_allowlist_cidrs:
+  - 192.168.1.0/24
+  - 192.168.33.0/24
+  - 192.168.65.0/24
+
+# AppSec blocks request bodies over 10 MB without inspecting them. For these
+# host + path prefixes, oversized bodies skip body inspection instead. Smaller
+# bodies on the same paths are still inspected.
+#   - host: paperless.example.com
+#     path: /api/documents/post_document/
+crowdsec_appsec_large_body_paths: []
+
+crowdsec_collections:
+  - crowdsecurity/nginx
+  - crowdsecurity/appsec-virtual-patching
+  - crowdsecurity/appsec-generic-rules
+
+crowdsec_apt_key_url: https://packagecloud.io/crowdsec/crowdsec/gpgkey

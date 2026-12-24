@@ -1,0 +1,23 @@
+#jinja2: trim_blocks:True, lstrip_blocks:True
+# {{ ansible_managed }}
+# Virtual-patching and generic rules block; experimental rules only report.
+name: {{ crowdsec_appsec_config_name }}
+# "allow" logs matches without blocking (observe mode).
+default_remediation: {{ 'ban' if crowdsec_enforce | bool else 'allow' }}
+inband_rules:
+  - crowdsecurity/base-config
+  - crowdsecurity/vpatch-*
+  - crowdsecurity/generic-*
+outofband_rules:
+  - crowdsecurity/experimental-*
+{% if crowdsec_appsec_large_body_paths | length > 0 %}
+inband:
+  pre_eval:
+{% for entry in crowdsec_appsec_large_body_paths %}
+    - filter: >-
+        req.Host == "{{ entry.host }}" && req.URL.Path startsWith "{{ entry.path }}"
+        && req.ContentLength > {{ crowdsec_appsec_max_body_bytes }}
+      apply:
+        - DisableBodyInspection()
+{% endfor %}
+{% endif %}

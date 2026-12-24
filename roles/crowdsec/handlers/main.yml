@@ -1,0 +1,21 @@
+---
+- name: Restart crowdsec
+  ansible.builtin.service:
+    name: crowdsec
+    state: restarted
+  listen: restart crowdsec
+  when: not ansible_check_mode
+
+- name: Validate nginx before restart
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  listen: restart nginx for crowdsec
+  when: not ansible_check_mode
+
+# A restart, not a reload, so the Lua module and its shared memory start cleanly.
+- name: Restart nginx
+  ansible.builtin.service:
+    name: nginx
+    state: restarted
+  listen: restart nginx for crowdsec
+  when: not ansible_check_mode

@@ -9,7 +9,8 @@ ansible_env() {
   local root="$1"
   export ANSIBLE_CONFIG="${root}/ansible.cfg"
   export ANSIBLE_LOCAL_TEMP="${ANSIBLE_LOCAL_TEMP:-/tmp/ansible-local}"
-  export ANSIBLE_REMOTE_TEMP="${ANSIBLE_REMOTE_TEMP:-/tmp/ansible-remote}"
+  # Per-user: a shared /tmp path created first by a root task blocks the unprivileged user.
+  export ANSIBLE_REMOTE_TEMP="${ANSIBLE_REMOTE_TEMP:-~/.ansible/tmp}"
 }
 
 ansible_lab_inventory() {

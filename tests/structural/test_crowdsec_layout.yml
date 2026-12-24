@@ -1,0 +1,53 @@
+---
+# Structural tests for the crowdsec role layout.
+
+- name: Structural — CrowdSec layout
+  hosts: localhost
+  gather_facts: false
+  vars:
+    repo_root: "{{ playbook_dir | dirname | dirname }}"
+    cs_role: "{{ repo_root }}/roles/crowdsec"
+    cs_defaults: "{{ lookup('ansible.builtin.file', repo_root ~ '/roles/crowdsec/defaults/main.yml') | from_yaml }}"
+    cs_playbook: "{{ lookup('ansible.builtin.file', repo_root ~ '/playbooks/crowdsec.yml') }}"
+  tasks:
+    - name: CrowdSec | stat required files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: cs_paths
+      loop:
+        - "{{ cs_role }}/defaults/main.yml"
+        - "{{ cs_role }}/vars/main.yml"
+        - "{{ cs_role }}/handlers/main.yml"
+        - "{{ cs_role }}/tasks/main.yml"
+        - "{{ cs_role }}/tasks/repo.yml"
+        - "{{ cs_role }}/tasks/install.yml"
+        - "{{ cs_role }}/tasks/engine.yml"
+        - "{{ cs_role }}/tasks/allowlist.yml"
+        - "{{ cs_role }}/tasks/appsec.yml"
+        - "{{ cs_role }}/tasks/bouncer.yml"
+        - "{{ cs_role }}/tasks/remove.yml"
+        - "{{ cs_role }}/templates/appsec-config.yaml.j2"
+        - "{{ cs_role }}/templates/simulation.yaml.j2"
+        - "{{ repo_root }}/docs/crowdsec-runbook.md"
+        - "{{ repo_root }}/docs/adr/004-edge-waf.md"
+
+    - name: CrowdSec | assert required files exist
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+        fail_msg: "Missing required path: {{ item.item }}"
+      loop: "{{ cs_paths.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: CrowdSec | assert safe defaults
+      ansible.builtin.assert:
+        that:
+          - not (cs_defaults.crowdsec_enabled | bool)
+          - not (cs_defaults.crowdsec_enforce | bool)
+
+    - name: CrowdSec | assert playbook targets the proxy with production safety
+      ansible.builtin.assert:
+        that:
+          - "'hosts: reverse_proxy' in cs_playbook"
+          - "'allow_production' in cs_playbook"

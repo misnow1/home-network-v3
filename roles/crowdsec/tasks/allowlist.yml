@@ -1,0 +1,35 @@
+---
+- name: CrowdSec allowlist | List allowlists
+  ansible.builtin.command: cscli allowlists list -o json
+  register: crowdsec_allowlists
+  changed_when: false
+
+- name: CrowdSec allowlist | Create
+  ansible.builtin.command:
+    argv: [cscli, allowlists, create, "{{ crowdsec_allowlist_name }}", -d, Managed by Ansible]
+  changed_when: true
+  when: >-
+    crowdsec_allowlist_name not in
+    (crowdsec_allowlists.stdout | from_json | default([], true) | map(attribute='name'))
+
+- name: CrowdSec allowlist | Read entries
+  ansible.builtin.command: "cscli allowlists inspect {{ crowdsec_allowlist_name }} -o json"
+  register: crowdsec_allowlist
+  changed_when: false
+
+- name: CrowdSec allowlist | Compute current entries
+  ansible.builtin.set_fact:
+    crowdsec_allowlist_current: >-
+      {{ (crowdsec_allowlist.stdout | from_json)['items'] | default([], true) | map(attribute='value') | list }}
+
+- name: CrowdSec allowlist | Add missing entries
+  ansible.builtin.command: "cscli allowlists add {{ crowdsec_allowlist_name }} {{ item }}"
+  loop: "{{ crowdsec_allowlist_cidrs | difference(crowdsec_allowlist_current) }}"
+  changed_when: true
+  notify: restart crowdsec
+
+- name: CrowdSec allowlist | Remove stale entries
+  ansible.builtin.command: "cscli allowlists remove {{ crowdsec_allowlist_name }} {{ item }}"
+  loop: "{{ crowdsec_allowlist_current | difference(crowdsec_allowlist_cidrs) }}"
+  changed_when: true
+  notify: restart crowdsec

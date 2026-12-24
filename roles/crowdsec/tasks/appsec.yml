@@ -1,0 +1,29 @@
+---
+- name: CrowdSec AppSec | Ensure directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ crowdsec_config_dir }}/appsec-configs"
+    - "{{ crowdsec_config_dir }}/acquis.d"
+
+- name: CrowdSec AppSec | Deploy WAF configuration
+  ansible.builtin.template:
+    src: appsec-config.yaml.j2
+    dest: "{{ crowdsec_config_dir }}/appsec-configs/home-appsec.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart crowdsec
+
+- name: CrowdSec AppSec | Enable the listener
+  ansible.builtin.template:
+    src: acquis-appsec.yaml.j2
+    dest: "{{ crowdsec_config_dir }}/acquis.d/appsec.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart crowdsec
