@@ -91,7 +91,10 @@ services:
       - "{{ paperless_webdav_bind }}:8443"
     volumes:
       - ./webdav/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
-      - {{ paperless_webdav_cert_dir }}:/certs:ro
+      - ./webdav/passwd:/etc/passwd:ro
+      # This certificate only. live/ holds relative symlinks into archive/, so keep the layout.
+      - {{ paperless_webdav_cert_dir }}/live/{{ paperless_webdav_cert_name }}:/certs/live/{{ paperless_webdav_cert_name }}:ro
+      - {{ paperless_webdav_cert_dir }}/archive/{{ paperless_webdav_cert_name }}:/certs/archive/{{ paperless_webdav_cert_name }}:ro
       - {{ paperless_consume_root }}:/dav
     tmpfs:
       - /tmp
