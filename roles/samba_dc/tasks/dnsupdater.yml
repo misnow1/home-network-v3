@@ -19,11 +19,14 @@
     - samba_sam_ldb.stat.exists
   tags: [samba_dns, samba_converge]
 
+# The account is a directory object: check and change it on ONE DC (run_once) and let AD
+# replicate it. Creating it on every DC in parallel produces a CNF: conflict duplicate.
 - name: DC dnsupdater | Check whether DNS updater user exists
   ansible.builtin.command: samba-tool user show {{ samba_dc_dnsupdater_name }}
   register: samba_dc_dnsup_stat
   changed_when: false
   failed_when: false
+  run_once: true
   when:
     - samba_dc_dnsupdater_enabled | bool
     - samba_sam_ldb.stat.exists
@@ -42,6 +45,7 @@
     executable: /bin/bash
   environment:
     DNSUPDATER_PASSWORD: "{{ vault_dnsupdater_password }}"
+  run_once: true
   when:
     - samba_dc_dnsupdater_enabled | bool
     - samba_sam_ldb.stat.exists
@@ -69,6 +73,7 @@
     executable: /bin/bash
   register: samba_dc_dnsup_groups
   changed_when: "'added:' in samba_dc_dnsup_groups.stdout"
+  run_once: true
   when:
     - samba_dc_dnsupdater_enabled | bool
     - samba_sam_ldb.stat.exists
@@ -78,6 +83,20 @@
 - name: DC dnsupdater | Disable password expiry for DNS updater user
   ansible.builtin.command: >-
     samba-tool user setexpiry {{ samba_dc_dnsupdater_name }} --noexpiry
+  changed_when: false
+  run_once: true
+  when:
+    - samba_dc_dnsupdater_enabled | bool
+    - samba_sam_ldb.stat.exists
+  tags: [samba_dns, samba_converge]
+
+# The keytab is a local file, so each DC exports its own once the account has arrived.
+- name: DC dnsupdater | Wait for DNS updater user to replicate
+  ansible.builtin.command: samba-tool user show {{ samba_dc_dnsupdater_name }}
+  register: samba_dc_dnsup_replicated
+  until: samba_dc_dnsup_replicated.rc == 0
+  retries: 30
+  delay: 10
   changed_when: false
   when:
     - samba_dc_dnsupdater_enabled | bool

@@ -32,3 +32,18 @@
       args:
         executable: /bin/bash
       changed_when: false
+
+    # Creating the account on every DC in parallel leaves a CNF: replication-conflict
+    # duplicate. Directory writes run on one DC; the keytab export runs on each.
+    - name: DDNS | assert DNS updater directory writes run on one DC
+      vars:
+        tasks_list: "{{ lookup('ansible.builtin.file', dnsupdater_tasks) | from_yaml }}"
+        by_name: "{{ dict(tasks_list | map(attribute='name') | zip(tasks_list)) }}"
+      ansible.builtin.assert:
+        that:
+          - by_name['DC dnsupdater | Check whether DNS updater user exists'].run_once | default(false)
+          - by_name['DC dnsupdater | Create DNS updater user'].run_once | default(false)
+          - by_name['DC dnsupdater | Add DNS updater user to DnsAdmins'].run_once | default(false)
+          - by_name['DC dnsupdater | Disable password expiry for DNS updater user'].run_once | default(false)
+          - not (by_name['DC dnsupdater | Export Kerberos keytab for DNS updater user'].run_once | default(false))
+          - "'DC dnsupdater | Wait for DNS updater user to replicate' in by_name"
