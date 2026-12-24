@@ -114,3 +114,17 @@
       args:
         executable: /bin/bash
       changed_when: false
+
+    # A cold load of the portal fetches more files than the sign-in limit's burst, which
+    # leaves a blank page. Static files are exempt; "/" keeps the limit.
+    - name: Reverse proxy | assert Authelia static assets are not rate limited
+      vars:
+        example: "{{ lookup('ansible.builtin.file', rp_example) | from_yaml }}"
+        portal: "{{ example.reverse_proxy_sites | selectattr('name', 'equalto', 'auth.2123studios.com') | first }}"
+        by_path: "{{ dict(portal.locations | map(attribute='path') | zip(portal.locations)) }}"
+      ansible.builtin.assert:
+        that:
+          - "'/static/' in by_path"
+          - by_path['/static/'].rate_limit is not defined
+          - by_path['/static/'].proxy_pass == by_path['/'].proxy_pass
+          - by_path['/'].rate_limit is defined
