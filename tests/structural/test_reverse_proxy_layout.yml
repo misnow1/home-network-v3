@@ -128,3 +128,11 @@
           - by_path['/static/'].rate_limit is not defined
           - by_path['/static/'].proxy_pass == by_path['/'].proxy_pass
           - by_path['/'].rate_limit is defined
+
+    # nginx defaults to 503, which reads as "backend down"; 429 says "throttled".
+    - name: Reverse proxy | assert rate limiting answers 429
+      ansible.builtin.shell: |
+        grep -qx 'limit_req_status 429;' "{{ repo_root }}/roles/reverse_proxy/templates/rate-limit-zones.conf.j2"
+      args:
+        executable: /bin/bash
+      changed_when: false
