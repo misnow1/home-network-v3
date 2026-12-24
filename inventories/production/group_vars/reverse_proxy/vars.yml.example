@@ -78,6 +78,9 @@ reverse_proxy_sites:
         rate_limit:
           zone: auth_portal
           burst: 30
+      # Not rate limited: one cold load of the portal exceeds the burst above.
+      - path: /static/
+        proxy_pass: http://192.168.7.152:9191
       - path: "= /api/verify"
         proxy_pass: http://192.168.7.152:9191
         include_proxy_snippet: false
