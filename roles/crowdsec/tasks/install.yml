@@ -1,0 +1,20 @@
+---
+- name: CrowdSec | Check whether the engine is installed
+  ansible.builtin.stat:
+    path: /usr/bin/crowdsec
+  register: crowdsec_binary
+
+- name: CrowdSec | Require free disk space for a first install
+  ansible.builtin.assert:
+    that:
+      - (ansible_facts['mounts'] | selectattr('mount', 'equalto', '/') | first).size_available > crowdsec_min_free_mb * 1048576
+    fail_msg: "Less than {{ crowdsec_min_free_mb }} MB free on /; CrowdSec will not fit."
+  when: not crowdsec_binary.stat.exists
+
+# The engine must be installed first: the bouncer package registers its API key
+# with it during installation.
+- name: CrowdSec | Install engine package
+  ansible.builtin.apt:
+    name: crowdsec
+    state: present
+  when: not ansible_check_mode

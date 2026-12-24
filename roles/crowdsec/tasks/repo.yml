@@ -1,0 +1,56 @@
+---
+- name: CrowdSec repo | Install apt prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: CrowdSec repo | Ensure keyrings directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: CrowdSec repo | Install apt signing key
+  ansible.builtin.get_url:
+    url: "{{ crowdsec_apt_key_url }}"
+    dest: /etc/apt/keyrings/crowdsec.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+# Ubuntu ships a long-outdated crowdsec package that would otherwise win.
+- name: CrowdSec repo | Pin the upstream repository
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/crowdsec
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Package: *
+      Pin: release o=packagecloud.io/crowdsec/crowdsec
+      Pin-Priority: 1001
+
+- name: CrowdSec repo | Deploy apt source
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/crowdsec.sources
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://packagecloud.io/crowdsec/crowdsec/any
+      Suites: any
+      Components: main
+      Signed-By: /etc/apt/keyrings/crowdsec.asc
+  register: crowdsec_apt_source
+
+- name: CrowdSec repo | Refresh apt cache after repo change
+  ansible.builtin.apt:
+    update_cache: true
+  when: crowdsec_apt_source is changed

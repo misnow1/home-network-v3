@@ -1,0 +1,40 @@
+---
+- name: CrowdSec bouncer | Install nginx bouncer
+  ansible.builtin.apt:
+    name: crowdsec-nginx-bouncer
+    state: present
+  notify: restart nginx for crowdsec
+  when: not ansible_check_mode
+
+# Individual keys only: the file also holds the API key generated at install.
+- name: CrowdSec bouncer | Configure
+  ansible.builtin.lineinfile:
+    path: "{{ crowdsec_bouncer_conf }}"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+  loop:
+    - {key: MODE, value: stream}
+    - {key: APPSEC_URL, value: "http://{{ crowdsec_appsec_listen }}"}
+    # Fail open: a CrowdSec fault must not take the sites offline.
+    - {key: APPSEC_FAILURE_ACTION, value: passthrough}
+  loop_control:
+    label: "{{ item.key }}"
+  notify: restart nginx for crowdsec
+  when: not ansible_check_mode
+
+# Without this the bouncer runs after auth_request, so banned clients still reach Authelia.
+- name: CrowdSec bouncer | Run the bouncer before forward-auth
+  ansible.builtin.copy:
+    dest: "{{ crowdsec_nginx_order_conf }}"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible.
+      access_by_lua_no_postpone on;
+  notify: restart nginx for crowdsec
+
+- name: CrowdSec bouncer | Validate nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  when: not ansible_check_mode

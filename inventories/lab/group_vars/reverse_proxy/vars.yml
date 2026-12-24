@@ -8,15 +8,25 @@ reverse_proxy_bootstrap_selfsigned: true
 reverse_proxy_authelia_url: http://127.0.0.1:9191
 reverse_proxy_cert_name: member01.lab.test
 
+# Upstreams use 8088: CrowdSec's local API listens on 8080.
 reverse_proxy_sites:
   - name: proxy-lab
     server_names:
       - member01.lab.test
-    client_max_body_size: 25M
+    client_max_body_size: 32M
     locations:
       - path: /
-        proxy_pass: http://127.0.0.1:8080
+        proxy_pass: http://127.0.0.1:8088
       - path: /secure
-        proxy_pass: http://127.0.0.1:8080
+        proxy_pass: http://127.0.0.1:8088
         auth_required: true
         websocket: true
+
+# CrowdSec fixture (INTEGRATION_SLICE=crowdsec).
+crowdsec_enabled: true
+# The lab must not report its test attacks to CrowdSec.
+crowdsec_share_signals: false
+# The default allowlist covers no lab address; tests ban the controller (192.168.100.1).
+crowdsec_appsec_large_body_paths:
+  - host: member01.lab.test
+    path: /upload

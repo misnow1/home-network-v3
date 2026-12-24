@@ -1,0 +1,246 @@
+---
+# Behaviour checks for the crowdsec integration slice (member01.lab.test).
+# Run after converging with the same crowdsec_enabled / crowdsec_enforce values.
+# Requests are sent from the controller, so nginx sees the lab gateway address.
+
+- name: Integration — CrowdSec behaviour
+  hosts: reverse_proxy
+  become: true
+  gather_facts: false
+  vars:
+    client_ip: 192.168.100.1
+    enabled: "{{ crowdsec_enabled | default(false) | bool }}"
+    enforce: "{{ crowdsec_enforce | default(false) | bool }}"
+    curl: >-
+      curl -sk -o /dev/null -w %{http_code} --max-time 60
+      --resolve {{ inventory_hostname }}:443:{{ ansible_host }}
+    base: "https://{{ inventory_hostname }}"
+  tasks:
+    - name: Create a 20 MB upload body on the controller
+      ansible.builtin.command: truncate -s 20000000 /tmp/crowdsec-test-upload.bin
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+    - name: Copy the stub backend
+      ansible.builtin.copy:
+        src: files/stub_backend.py
+        dest: /tmp/stub_backend.py
+        mode: "0644"
+
+    - name: Run the checks
+      block:
+        - name: Start stub app and stub Authelia
+          ansible.builtin.command: "systemd-run --unit=stub-{{ item }} python3 -I /tmp/stub_backend.py {{ item }}"
+          loop: [8088, 9191]
+          changed_when: true
+
+        - name: Wait for the stubs
+          ansible.builtin.wait_for:
+            port: "{{ item }}"
+            host: 127.0.0.1
+            timeout: 30
+          loop: [8088, 9191]
+
+        - name: Validate nginx configuration
+          ansible.builtin.command: nginx -t
+          changed_when: false
+
+        - name: Public and protected paths answer
+          ansible.builtin.command: "{{ curl }} {{ base }}{{ item }}"
+          delegate_to: localhost
+          become: false
+          loop: [/, /secure]
+          register: ok_paths
+          changed_when: false
+          until: ok_paths.stdout == '200'
+          retries: 10
+          delay: 3
+
+        - name: Checks with CrowdSec enabled
+          when: enabled | bool
+          block:
+            - name: Read the Central API client setting
+              ansible.builtin.command: cscli config show --key Config.API.Server.OnlineClient
+              register: online_client
+              changed_when: false
+
+            - name: Assert the Central API follows the sharing setting
+              ansible.builtin.assert:
+                that:
+                  - >-
+                    (online_client.stdout | trim in ['nil', '<nil>'])
+                    != (crowdsec_share_signals | default(true) | bool)
+
+            - name: Read scenario simulation status
+              ansible.builtin.command: cscli simulation status
+              register: simulation
+              changed_when: false
+
+            - name: Assert scenarios follow the enforce setting
+              ansible.builtin.assert:
+                that:
+                  - >-
+                    ('global simulation: enabled' in (simulation.stdout + simulation.stderr))
+                    != (enforce | bool)
+
+            - name: Ban the test client
+              ansible.builtin.command: "cscli decisions add --ip {{ client_ip }} --duration 10m"
+              changed_when: true
+
+            - name: Banned client is refused on a public path
+              ansible.builtin.command: "{{ curl }} {{ base }}/"
+              delegate_to: localhost
+              become: false
+              register: banned
+              changed_when: false
+              until: banned.stdout == '403'
+              retries: 15
+              delay: 2
+
+            - name: Mark the auth log
+              ansible.builtin.command: date +%s
+              register: mark
+              changed_when: false
+
+            - name: Banned client is refused on a protected path
+              ansible.builtin.command: "{{ curl }} {{ base }}/secure"
+              delegate_to: localhost
+              become: false
+              register: banned_secure
+              changed_when: false
+              failed_when: banned_secure.stdout != '403'
+
+            - name: Read what Authelia received
+              ansible.builtin.command: "journalctl -u stub-9191 -o cat --since @{{ mark.stdout }}"
+              register: auth_log
+              changed_when: false
+
+            - name: Assert the banned request never reached Authelia
+              ansible.builtin.assert:
+                that:
+                  - "'authz' not in auth_log.stdout"
+
+            - name: Unban the test client
+              ansible.builtin.command: "cscli decisions delete --ip {{ client_ip }}"
+              changed_when: true
+
+            - name: Unbanned client is served again
+              ansible.builtin.command: "{{ curl }} {{ base }}/"
+              delegate_to: localhost
+              become: false
+              register: unbanned
+              changed_when: false
+              until: unbanned.stdout == '200'
+              retries: 15
+              delay: 2
+
+            - name: Probe for an exposed env file
+              ansible.builtin.command: "{{ curl }} {{ base }}/.env"
+              delegate_to: localhost
+              become: false
+              register: probe
+              changed_when: false
+              failed_when: probe.stdout != ('403' if enforce | bool else '200')
+
+            - name: List alerts
+              ansible.builtin.command: cscli alerts list -o json
+              register: alerts
+              changed_when: false
+              until: "'vpatch-env-access' in alerts.stdout"
+              retries: 10
+              delay: 2
+
+            - name: Assert the alert names the real client
+              ansible.builtin.assert:
+                that:
+                  - client_ip in alerts.stdout
+
+            - name: Oversized upload succeeds on the exempt path
+              ansible.builtin.command: "{{ curl }} --data-binary @/tmp/crowdsec-test-upload.bin {{ base }}/upload"
+              delegate_to: localhost
+              become: false
+              register: upload
+              changed_when: false
+              failed_when: upload.stdout != '200'
+
+            - name: Oversized upload is limited elsewhere
+              ansible.builtin.command: "{{ curl }} --data-binary @/tmp/crowdsec-test-upload.bin {{ base }}/other"
+              delegate_to: localhost
+              become: false
+              register: upload_other
+              changed_when: false
+              failed_when: upload_other.stdout != ('403' if enforce | bool else '200')
+
+            - name: Read the allowlist
+              ansible.builtin.command: cscli allowlists inspect home-networks -o json
+              register: allowlist
+              changed_when: false
+
+            - name: Assert the home networks are allowlisted
+              ansible.builtin.assert:
+                that:
+                  - item in allowlist.stdout
+              loop: "{{ crowdsec_allowlist_cidrs | default(['192.168.1.0/24', '192.168.33.0/24', '192.168.65.0/24']) }}"
+
+            - name: Stop CrowdSec
+              ansible.builtin.service:
+                name: crowdsec
+                state: stopped
+
+            - name: Sites still answer with CrowdSec stopped
+              ansible.builtin.command: "{{ curl }} {{ base }}{{ item }}"
+              delegate_to: localhost
+              become: false
+              loop: [/, /secure, /.env]
+              register: failopen
+              changed_when: false
+              failed_when: failopen.stdout != '200'
+
+          always:
+            - name: Restore CrowdSec
+              ansible.builtin.service:
+                name: crowdsec
+                state: started
+
+            - name: Remove any test ban
+              ansible.builtin.command: "cscli decisions delete --ip {{ client_ip }}"
+              changed_when: false
+
+        - name: Checks with CrowdSec disabled
+          when: not (enabled | bool)
+          block:
+            - name: Stat bouncer files
+              ansible.builtin.stat:
+                path: "/etc/nginx/conf.d/{{ item }}"
+              loop: [crowdsec_nginx.conf, crowdsec_order.conf]
+              register: leftovers
+
+            - name: Assert nginx no longer loads the bouncer
+              ansible.builtin.assert:
+                that:
+                  - leftovers.results | selectattr('stat.exists') | list | length == 0
+
+            - name: Gather service facts
+              ansible.builtin.service_facts:
+
+            - name: Assert the engine is stopped
+              ansible.builtin.assert:
+                that:
+                  - ansible_facts.services['crowdsec.service'].state != 'running'
+
+            - name: Probe is no longer filtered
+              ansible.builtin.command: "{{ curl }} {{ base }}/.env"
+              delegate_to: localhost
+              become: false
+              register: unfiltered
+              changed_when: false
+              failed_when: unfiltered.stdout != '200'
+
+      always:
+        - name: Stop the stubs
+          ansible.builtin.systemd_service:
+            name: "stub-{{ item }}"
+            state: stopped
+          loop: [8088, 9191]
+          failed_when: false
