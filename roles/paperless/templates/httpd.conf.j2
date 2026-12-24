@@ -2,6 +2,7 @@
 # WebDAV scan endpoint: AD-authenticated (LDAPS, read-only bind account), writes to the consume directory.
 # Each user may write only to /<username>/ and must be in the AD group; the root listing
 # is limited to group members listed in paperless_users. Started as root so the TLS key is readable, then drops privileges.
+# The drop needs a passwd entry for the uid below (webdav-passwd.j2); without one the workers stay root.
 ServerRoot "/usr/local/apache2"
 ServerName {{ paperless_webdav_fqdn }}
 Listen 8443

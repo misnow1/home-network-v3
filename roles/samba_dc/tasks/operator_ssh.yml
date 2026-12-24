@@ -86,7 +86,8 @@
         CHANGED=1
       fi
       if [ "${CURRENT_HOME}" != "${OP_HOME}" ] || [ "${CURRENT_SHELL}" != "${OP_SHELL}" ]; then
-        sed -i "s|^${OP_USER}:x:${OP_UID}:${OP_GID}:Local operator SSH:${CURRENT_HOME}:${CURRENT_SHELL}|${OP_USER}:x:${OP_UID}:${OP_GID}:Local operator SSH:${OP_HOME}:${OP_SHELL}|" /etc/passwd
+        PREFIX="${OP_USER}:x:${OP_UID}:${OP_GID}:Local operator SSH"
+        sed -i "s|^${PREFIX}:${CURRENT_HOME}:${CURRENT_SHELL}|${PREFIX}:${OP_HOME}:${OP_SHELL}|" /etc/passwd
         CHANGED=1
       fi
     fi
