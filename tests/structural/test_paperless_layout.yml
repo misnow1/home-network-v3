@@ -80,3 +80,25 @@
       args:
         executable: /bin/bash
       changed_when: false
+
+    # Apache looks up `User #uid` by name before it drops privileges. Without a passwd
+    # entry the lookup fails (AH02155) and the workers keep running as root.
+    - name: Paperless | assert WebDAV container can resolve the worker uid
+      ansible.builtin.shell: |
+        f="{{ role_dir }}/templates/docker-compose.yml.j2"
+        grep -q './webdav/passwd:/etc/passwd:ro' "$f"
+        grep -q 'paperless_container_uid' "{{ role_dir }}/templates/webdav-passwd.j2"
+        grep -q 'src: webdav-passwd.j2' "{{ role_dir }}/tasks/stack.yml"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Paperless | assert WebDAV mounts only its own certificate lineage
+      ansible.builtin.shell: |
+        f="{{ role_dir }}/templates/docker-compose.yml.j2"
+        ! grep -q 'paperless_webdav_cert_dir {{ '}}' }}:/certs:ro' "$f"
+        grep -q '/live/{{ '{{' }} paperless_webdav_cert_name {{ '}}' }}:ro' "$f"
+        grep -q '/archive/{{ '{{' }} paperless_webdav_cert_name {{ '}}' }}:ro' "$f"
+      args:
+        executable: /bin/bash
+      changed_when: false

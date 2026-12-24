@@ -39,6 +39,16 @@
   notify: Paperless recreate stack
   no_log: true
 
+- name: Paperless | WebDAV passwd
+  ansible.builtin.template:
+    src: webdav-passwd.j2
+    dest: "{{ paperless_install_root }}/webdav/passwd"
+    owner: root
+    group: root
+    mode: "0644"  # read by the unprivileged workers; no password hashes
+  when: paperless_webdav_enabled | bool
+  notify: Paperless restart webdav
+
 - name: Paperless | WebDAV httpd.conf
   ansible.builtin.template:
     src: httpd.conf.j2
