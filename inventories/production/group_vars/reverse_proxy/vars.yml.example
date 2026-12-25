@@ -29,7 +29,6 @@ certbot_deploy_hook_reload_nginx: true
 certbot_domains:
   - auth.2123studios.com
   - bastion.2123studios.com
-  - guacamole.2123studios.com
   - kif.2123studios.com
   - paperless.2123studios.com
   - plex.2123studios.com
@@ -94,21 +93,6 @@ reverse_proxy_sites:
           zone: auth_portal
           burst: 40
 
-  # Guacamole — protected by Authelia.
-  - name: guacamole.2123studios.com
-    server_names:
-      - guacamole.2123studios.com
-    locations:
-      - path: "= /"
-        return: "301 /guacamole/"
-      - path: /guacamole
-        proxy_pass: http://192.168.7.152:4080/guacamole
-        auth_required: true
-        websocket: true
-        rate_limit:
-          zone: proxied_apps
-          burst: 20
-
   # Paperless — no Authelia: Paperless-ngx iOS app cannot follow auth redirects.
   # Relies on Paperless native login + nginx rate_limit; backend on Docker VLAN only.
   - name: paperless.2123studios.com
@@ -152,7 +136,7 @@ reverse_proxy_sites:
         include_proxy_snippet: false
         proxy_pass: https://plex_backend
 
-  # Bastion/kif landing — transmission + guacamole (both Authelia-protected).
+  # Bastion/kif landing — transmission (Authelia-protected).
   - name: bastion.2123studios.com
     server_names:
       - bastion.2123studios.com
@@ -166,13 +150,6 @@ reverse_proxy_sites:
           burst: 20
         extra_config: |
           proxy_pass_header X-Transmission-Session-Id;
-      - path: /guacamole
-        proxy_pass: http://192.168.7.152:4080/guacamole
-        auth_required: true
-        websocket: true
-        rate_limit:
-          zone: proxied_apps
-          burst: 20
 
   # In-cluster apps — proxy01 TLS + Authelia → MetalLB VIP (Phase 7 / 9).
   - name: whoami.2123studios.com

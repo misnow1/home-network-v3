@@ -126,9 +126,9 @@ Each `locations` entry:
 
 | Field | Required | Purpose |
 |---|---|---|
-| `path` | yes | e.g. `/`, `= /`, `/guacamole` |
+| `path` | yes | e.g. `/`, `= /`, `/transmission` |
 | `proxy_pass` | no | Upstream URL to proxy to |
-| `return` | no | e.g. `301 /guacamole/` (instead of proxying) |
+| `return` | no | e.g. `301 /app/` (instead of proxying) |
 | `auth_required` | no | Include Authelia forward-auth for this location |
 | `websocket` | no | Add `Upgrade`/`Connection` headers |
 | `rate_limit` | no | Dict: `zone`, `burst`, `nodelay` — references `reverse_proxy_rate_limit_zones` |
@@ -136,7 +136,7 @@ Each `locations` entry:
 | `extra_config` | no | Raw directives inside the location (escape hatch) |
 
 See the [example group_vars](../inventories/production/group_vars/reverse_proxy/vars.yml.example)
-for the full production layout (Authelia portal, Guacamole, Paperless, Plex, Transmission).
+for the full production layout (Authelia portal, Paperless, Plex, Transmission).
 
 ## TLS
 
@@ -177,7 +177,7 @@ Edge exposure decisions: [edge-access-model.md](edge-access-model.md).
 | TLS | SAN cert via certbot DNS-01; HSTS on all vhosts |
 | sshd | Key-only on proxy01 (`reverse_proxy_manage_sshd`) |
 
-Production example enables Authelia on Guacamole (all paths) and Transmission RPC.
+Production example enables Authelia on Transmission RPC.
 Paperless and Plex stay public with native app auth — Paperless because the iOS
 Paperless-ngx app cannot follow Authelia redirects (see [edge-access-model.md](edge-access-model.md)).
 

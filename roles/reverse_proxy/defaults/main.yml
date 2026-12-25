@@ -78,9 +78,9 @@ reverse_proxy_http_redirect: true
 #                         extra: "<raw directives>"
 #   extra_server_config:  (optional) raw directives at server scope (escape hatch)
 #   locations:       (required) list of location blocks:
-#                       path:            (required) e.g. "/", "= /", "/guacamole"
+#                       path:            (required) e.g. "/", "= /", "/transmission"
 #                       proxy_pass:      (optional) upstream URL to proxy_pass
-#                       return:          (optional) e.g. "301 /guacamole/"
+#                       return:          (optional) e.g. "301 /app/"
 #                       auth_required:   (optional) bool, default false
 #                       websocket:       (optional) bool, default false
 #                       rate_limit:      (optional) dict: zone, burst, nodelay
