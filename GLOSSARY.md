@@ -19,7 +19,7 @@ A host that runs virtual machines. In **Production** these are the physical host
 _Avoid_: KVM host
 
 **Site**:
-A physical location with its own subnet, as Active Directory models it.
+A physical location with its own subnets, as Active Directory models it: FerryCrossing, Woodbine and Swanhollow.
 _Avoid_: location
 
 ### Applying change
@@ -32,7 +32,7 @@ To apply a playbook that brings a host to its declared state. You can safely rep
 _Avoid_: deploy, provision (for an existing host)
 
 **Greenfield**:
-A build that has no existing domain to join.
+A build from nothing, with no existing system to keep or join.
 
 **Repave**:
 To replace the operating system of a host with a fresh Ubuntu install, then **Converge** it.
@@ -65,28 +65,31 @@ The three test levels: linters and syntax, structural tests, and integration tes
 ### Edge
 
 **Edge**:
-The hosts that the Internet can reach: the **Reverse proxy** and the **Bastion**.
+The two hosts that are the public way in: the **Reverse proxy** and the **Bastion**.
+The BitTorrent peer port on kif is a separate exception.
 
 **Bastion**:
-The host that accepts only SSH, as a jump point into the network.
-_Avoid_: jump box
+The host that accepts only SSH, as a way into the network.
+_Avoid_: jump box, jump host
 
 **Reverse proxy**:
 The host that terminates public HTTPS and forwards requests to the applications behind it.
-_Avoid_: ingress
+_Avoid_: ingress, bastion (for this host)
 
 **Proxy backend network**:
-The isolated network that links the **Reverse proxy** to the applications behind it. It is not public.
+The isolated network that links the **Reverse proxy** to the Docker applications behind it. It is not public.
 _Avoid_: docker edge, edge VLAN
 
 **Forward-auth**:
 A check where the **Reverse proxy** asks Authelia to approve a request before it passes the request on.
 
 **Observe mode**:
-The web application firewall records its detections and does not block them. Known-bad and manual bans still apply.
+The web application firewall and the log scenarios record their detections and do not block them.
+The community blocklist and manual bans still apply.
 
 **Enforce mode**:
-The web application firewall blocks its detections.
+The web application firewall and the log scenarios block their detections.
+The community blocklist and manual bans also apply.
 
 ### Identity and DNS
 
@@ -119,3 +122,4 @@ A rehearsed restore that proves you can use a backup.
 
 **Consume owner mapping**:
 The rule that sets the Paperless owner of a new file from the user folder that received it.
+A file in the root folder goes to the default owner.

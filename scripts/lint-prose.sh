@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lint Markdown prose against the rules in styles/STE (see CONTRIBUTING.md).
-# Files listed in .prose-lint-exempt are not checked.
+# The script skips the files in .prose-lint-exempt, but each of them must still fail.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -30,6 +30,14 @@ main() {
     files+=("${path}")
   done < <(git ls-files -z --cached --others --exclude-standard -- \
     '*.md' ':!learn' ':!docs/adr' ':!tests/fixtures')
+
+  # An exempt file that passes must leave the list.
+  local name status
+  for name in "${!exempt[@]}"; do
+    status=0
+    vale --config "${ROOT}/.vale.ini" --minAlertLevel=error --output=line "${name}" >/dev/null || status=$?
+    [[ "${status}" -ne 0 ]] || die "Stale entry in .prose-lint-exempt, the file passes now: ${name}"
+  done
 
   vale --config "${ROOT}/.vale.ini" "${files[@]}"
 }

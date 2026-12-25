@@ -1,8 +1,11 @@
 ---
-- name: Short pipeline
+- name: Exactly five lines
   ansible.builtin.shell: |
     set -o pipefail
-    getent passwd | awk -F: '{print $1}'
+    one
+    two
+    three
+    four
 - name: Module arguments are not shell
   ansible.builtin.copy:
     content: |
@@ -12,3 +15,6 @@
       four
       five
       six
+- name: Syntax check is not an inline program
+  ansible.builtin.command:
+    argv: [perl, -c, file.pl]

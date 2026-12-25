@@ -10,7 +10,7 @@ These rules apply to people and agents. Use the terms in [GLOSSARY.md](GLOSSARY.
 ## Branches and commits
 
 - Branch from `main` with the name `<type>/<short-name>`.
-- Use Conventional Commits, with the role or area as the scope, for example `fix(paperless): …`.
+- Use Conventional Commits. When a change has one role or area, use it as the scope, as in `fix(paperless): …`.
 
 ## Tests
 
@@ -25,9 +25,10 @@ Do not embed one language in another. Indentation and quoting break easily.
 
 - In playbooks and tests, use an Ansible module first.
 - If no module fits, write a standalone script. Copy it to the host if necessary, then call it.
-- Keep a `shell` task to one command or a short pipeline.
+- Keep a `shell` task to one command or a short pipeline, and never more than five lines.
 - In shell scripts, do not add Python as a heredoc or with `python3 -c`. Write a Python script.
 - Pass values as arguments or environment variables. Do not template them into code.
+- Standalone scripts get linted, and you can test them alone.
 - You can use `cat <<EOF` for plain text, such as usage messages.
 - You can use short `awk`, `sed` and `jq` filters. Use a template for configuration files.
 
@@ -49,7 +50,7 @@ When you fix one, remove its line. Do not add new files to that list.
 
 ## Secrets
 
-- Never commit vault passwords, `vault.yml` or the live production inventory.
+- Never commit vault passwords, `vault.yml` or the real production inventory.
 - When you add a variable, update the `*.example` file.
 - When you add a secret, also update [docs/vault-schema.md](docs/vault-schema.md).
 
@@ -65,6 +66,7 @@ When you fix one, remove its line. Do not add new files to that list.
 ## Prose
 
 Write in Simplified Technical English. CI checks Markdown files with rules that follow ideas from ASD-STE100.
+It skips `learn/` (personal notes) and `docs/adr/` (history).
 These rules do not prove compliance with that standard.
 
 Run `./scripts/lint-prose.sh` to check your files. Old files that fail are in `.prose-lint-exempt`.

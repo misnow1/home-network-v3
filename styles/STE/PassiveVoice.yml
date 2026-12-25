@@ -4,4 +4,4 @@ message: "Possible passive voice: '%s'. Name the actor if you can."
 level: warning
 ignorecase: true
 tokens:
-  - '(?:am|is|are|was|were|be|been|being)\s+(?:not\s+)?(?:\w+ed|built|done|kept|made|run|sent|set|shown|written)'
+  - '(?:am|is|are|was|were|be|been|being)\s+(?:(?:not|\w+ly)\s+)*(?:\w+ed|built|done|found|given|held|kept|known|made|read|run|seen|sent|set|shown|taken|written)'

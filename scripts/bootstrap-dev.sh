@@ -46,11 +46,13 @@ rm -rf .venv
 "${PY}" -m venv .venv
 .venv/bin/pip install -U pip
 .venv/bin/pip install -r requirements.txt
-"${ROOT}/scripts/install-vale.sh" "${ROOT}/.venv/bin"
 
 if [[ "${SKIP_GALAXY}" -eq 0 ]]; then
   .venv/bin/ansible-galaxy collection install -r requirements.yml
 fi
+
+# Last, so that a platform without a pinned Vale build still gets the other tools.
+"${ROOT}/scripts/install-vale.sh" "${ROOT}/.venv/bin"
 
 echo "Done. Tools: ${ROOT}/.venv/bin/ansible-lint"
 

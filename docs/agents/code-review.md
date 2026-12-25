@@ -5,8 +5,9 @@ The review has three parts. Run them in parallel, each in a new context, against
 
 ## Model
 
-Run each reviewer on an Opus-class model or a better one. A reviewer inherits the model of its caller.
-Unless your session already runs a better model, set the model to `opus` for each reviewer.
+Run each reviewer on an Opus-class model or a better one.
+The `code-review` skill starts reviewers on the model of your session, so set the model to `opus`.
+The correctness reviewer already sets `opus`. If your session runs a better model, use it for all three.
 
 ## The reviewers
 

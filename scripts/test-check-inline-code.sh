@@ -10,12 +10,15 @@ check() {
   python3 "${ROOT}/scripts/check-inline-code.py" "tests/fixtures/inline-code/$1"
 }
 
-# expect <fixture> <line> <message fragment>
+# expect <fixture> <message fragment> <line>...
+# The fixture must produce findings on exactly those lines.
 expect() {
-  local output status=0
-  output="$(check "$1")" || status=$?
-  [[ "${status}" -eq 1 ]] || die "$1: exit ${status}, expected 1: ${output}"
-  grep -qF "$1:$2: $3" <<<"${output}" || die "$1: missing finding at line $2: ${output}"
+  local fixture="$1" message="$2" output status=0 lines
+  shift 2
+  output="$(check "${fixture}")" || status=$?
+  [[ "${status}" -eq 1 ]] || die "${fixture}: exit ${status}, expected 1: ${output}"
+  lines="$(grep -F ": ${message}" <<<"${output}" | cut -d: -f2 | tr '\n' ' ')"
+  [[ "${lines% }" == "$*" ]] || die "${fixture}: findings on lines '${lines% }', expected '$*': ${output}"
 }
 
 main() {
@@ -27,12 +30,16 @@ main() {
     output="$(check "${fixture}")" || die "${fixture} has findings: ${output}"
   done
 
-  expect bad-heredoc.sh 2 "heredoc feeds"
-  expect bad-continued-heredoc.sh 3 "heredoc feeds"
-  expect bad-cat-pipe.sh 2 "heredoc feeds"
-  expect bad-inline-program.sh 2 "inline program"
-  expect bad-heredoc.yml 4 "heredoc in YAML"
-  expect bad-long-shell.yml 3 "shell block has 6 lines"
+  expect bad-inline-program.sh "inline program" 2 3 4 5 6 7 8 9 10
+  expect bad-inline-program.yml "inline program" 3 7 11
+  expect bad-heredoc.sh "heredoc feeds" 2 5 8 11 14 17 20 23 26 29
+  expect bad-continued-heredoc.sh "heredoc feeds" 3
+  expect bad-written-script.sh "heredoc writes a script" 2
+  expect bad-heredoc.yml "heredoc in YAML" 4
+  expect bad-long-shell.yml "shell block has 6 lines" 3
+  expect bad-long-legacy-shell.yml "shell block has 6 lines" 3
+  expect bad-long-raw.yml "shell block has 6 lines" 3
+  expect bad-long-plain-shell.yml "shell block has 6 lines" 3
 
   log_info "inline-code rules passed"
 }

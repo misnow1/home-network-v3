@@ -1,45 +1,47 @@
-# Files that break the inline-code rule today. Remove a line when you fix the file.
-roles/certbot/files/dreamhost-v1.sh
-roles/ddns_nsupdate/handlers/main.yml
-roles/samba_dc/tasks/dns_ensure_zone_ns.yml
-roles/samba_dc/tasks/dns_ldap_vip.yml
-roles/samba_dc/tasks/dns_mail_relay.yml
-roles/samba_dc/tasks/dnsupdater.yml
-roles/samba_dc/tasks/operator_ssh.yml
-roles/samba_dc/tasks/reverse_zones.yml
-roles/samba_dc/tasks/tls.yml
-roles/samba_dc/templates/prune-dc-dns.sh.j2
-scripts/cka/inventory-set-host.sh
-scripts/dhcp-ddns-hook.sh
-scripts/lib/dhcp-ddns-parse.sh
-scripts/migration/pdc-sync-machine-secrets.sh
-scripts/migration/preflight-check.sh
-scripts/reimage/cloud-init-from-inventory.sh
-scripts/reimage/preflight-check.sh
-scripts/test-template-syntax.sh
-scripts/vm/inventory-host-var.sh
-scripts/vm/inventory-set-host.sh
-scripts/vm/vm-create.sh
-scripts/vm/vm-lib.sh
-tests/integration/test_backup_converged.yml
-tests/integration/test_bastion_converged.yml
-tests/integration/test_dc_converged.yml
-tests/integration/test_ddns_converged.yml
-tests/integration/test_fileserver_converged.yml
-tests/structural/test_backup_layout.yml
-tests/structural/test_certbot_layout.yml
-tests/structural/test_domain_join_layout.yml
-tests/structural/test_host_firewall_layout.yml
-tests/structural/test_hypervisor_layout.yml
-tests/structural/test_k8s_layout.yml
-tests/structural/test_ldap_vip_layout.yml
-tests/structural/test_mail_relay_layout.yml
-tests/structural/test_migration_layout.yml
-tests/structural/test_nfs_client_layout.yml
-tests/structural/test_nfs_server_layout.yml
-tests/structural/test_reverse_proxy_layout.yml
-tests/structural/test_samba_dc_layout.yml
-tests/structural/test_samba_fileserver_layout.yml
-tests/structural/test_software_layout.yml
-tests/structural/test_unattended_upgrades_layout.yml
-tests/structural/test_vm_provisioning_layout.yml
+# Files that break the inline-code rule today, with the number of findings in each.
+# Lower the number when you fix some, and remove the line at zero.
+roles/certbot/files/dreamhost-v1.sh 4
+roles/ddns_nsupdate/handlers/main.yml 1
+roles/samba_dc/tasks/dns_ensure_zone_ns.yml 1
+roles/samba_dc/tasks/dns_ldap_vip.yml 1
+roles/samba_dc/tasks/dns_mail_relay.yml 2
+roles/samba_dc/tasks/dnsupdater.yml 2
+roles/samba_dc/tasks/operator_ssh.yml 1
+roles/samba_dc/tasks/reverse_zones.yml 1
+roles/samba_dc/tasks/tls.yml 1
+roles/samba_dc/templates/prune-dc-dns.sh.j2 1
+scripts/cka/inventory-set-host.sh 1
+scripts/dhcp-ddns-hook.sh 1
+scripts/lib/dhcp-ddns-parse.sh 1
+scripts/migration/pdc-sync-machine-secrets.sh 1
+scripts/migration/preflight-check.sh 4
+scripts/reimage/cloud-init-from-inventory.sh 3
+scripts/reimage/preflight-check.sh 2
+scripts/router/unifi/20-home-ddns.sh 1
+scripts/test-template-syntax.sh 1
+scripts/vm/inventory-host-var.sh 1
+scripts/vm/inventory-set-host.sh 1
+scripts/vm/vm-create.sh 2
+scripts/vm/vm-lib.sh 18
+tests/integration/test_backup_converged.yml 3
+tests/integration/test_bastion_converged.yml 1
+tests/integration/test_dc_converged.yml 1
+tests/integration/test_ddns_converged.yml 6
+tests/integration/test_fileserver_converged.yml 1
+tests/structural/test_backup_layout.yml 4
+tests/structural/test_certbot_layout.yml 1
+tests/structural/test_domain_join_layout.yml 2
+tests/structural/test_host_firewall_layout.yml 2
+tests/structural/test_hypervisor_layout.yml 1
+tests/structural/test_k8s_layout.yml 2
+tests/structural/test_ldap_vip_layout.yml 1
+tests/structural/test_mail_relay_layout.yml 1
+tests/structural/test_migration_layout.yml 1
+tests/structural/test_nfs_client_layout.yml 1
+tests/structural/test_nfs_server_layout.yml 1
+tests/structural/test_reverse_proxy_layout.yml 2
+tests/structural/test_samba_dc_layout.yml 1
+tests/structural/test_samba_fileserver_layout.yml 2
+tests/structural/test_software_layout.yml 3
+tests/structural/test_unattended_upgrades_layout.yml 3
+tests/structural/test_vm_provisioning_layout.yml 1
