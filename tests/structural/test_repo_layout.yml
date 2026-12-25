@@ -78,6 +78,8 @@
       - CONTRIBUTING.md
       - .vale.ini
       - scripts/check-inline-code.py
+      - docs/agents/code-review.md
+      - .claude/agents/correctness-reviewer.md
       - docs/ROADMAP.md
       - docs/vault-schema.md
       - docs/run-order.md
