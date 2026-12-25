@@ -1,47 +1,47 @@
 # Files that break the inline-code rule today, with the number of findings in each.
 # Lower the number when you fix some, and remove the line at zero.
-roles/certbot/files/dreamhost-v1.sh 4
-roles/ddns_nsupdate/handlers/main.yml 1
-roles/samba_dc/tasks/dns_ensure_zone_ns.yml 1
-roles/samba_dc/tasks/dns_ldap_vip.yml 1
-roles/samba_dc/tasks/dns_mail_relay.yml 2
-roles/samba_dc/tasks/dnsupdater.yml 2
-roles/samba_dc/tasks/operator_ssh.yml 1
-roles/samba_dc/tasks/reverse_zones.yml 1
-roles/samba_dc/tasks/tls.yml 1
-roles/samba_dc/templates/prune-dc-dns.sh.j2 1
-scripts/cka/inventory-set-host.sh 1
-scripts/dhcp-ddns-hook.sh 1
-scripts/lib/dhcp-ddns-parse.sh 1
-scripts/migration/pdc-sync-machine-secrets.sh 1
-scripts/migration/preflight-check.sh 4
-scripts/reimage/cloud-init-from-inventory.sh 3
-scripts/reimage/preflight-check.sh 2
-scripts/router/unifi/20-home-ddns.sh 1
-scripts/test-template-syntax.sh 1
-scripts/vm/inventory-host-var.sh 1
-scripts/vm/inventory-set-host.sh 1
-scripts/vm/vm-create.sh 2
-scripts/vm/vm-lib.sh 18
-tests/integration/test_backup_converged.yml 3
-tests/integration/test_bastion_converged.yml 1
-tests/integration/test_dc_converged.yml 1
-tests/integration/test_ddns_converged.yml 6
-tests/integration/test_fileserver_converged.yml 1
-tests/structural/test_backup_layout.yml 4
-tests/structural/test_certbot_layout.yml 1
-tests/structural/test_domain_join_layout.yml 2
-tests/structural/test_host_firewall_layout.yml 2
-tests/structural/test_hypervisor_layout.yml 1
-tests/structural/test_k8s_layout.yml 2
-tests/structural/test_ldap_vip_layout.yml 1
-tests/structural/test_mail_relay_layout.yml 1
-tests/structural/test_migration_layout.yml 1
-tests/structural/test_nfs_client_layout.yml 1
-tests/structural/test_nfs_server_layout.yml 1
-tests/structural/test_reverse_proxy_layout.yml 2
-tests/structural/test_samba_dc_layout.yml 1
-tests/structural/test_samba_fileserver_layout.yml 2
-tests/structural/test_software_layout.yml 3
-tests/structural/test_unattended_upgrades_layout.yml 3
-tests/structural/test_vm_provisioning_layout.yml 1
+roles/certbot/files/dreamhost-v1.sh 4  # #83
+roles/ddns_nsupdate/handlers/main.yml 1  # #84
+roles/samba_dc/tasks/dns_ensure_zone_ns.yml 1  # #84
+roles/samba_dc/tasks/dns_ldap_vip.yml 1  # #84
+roles/samba_dc/tasks/dns_mail_relay.yml 2  # #84
+roles/samba_dc/tasks/dnsupdater.yml 2  # #84
+roles/samba_dc/tasks/operator_ssh.yml 1  # #84
+roles/samba_dc/tasks/reverse_zones.yml 1  # #84
+roles/samba_dc/tasks/tls.yml 1  # #84
+roles/samba_dc/templates/prune-dc-dns.sh.j2 1  # #84
+scripts/cka/inventory-set-host.sh 1  # #83
+scripts/dhcp-ddns-hook.sh 1  # #83
+scripts/lib/dhcp-ddns-parse.sh 1  # #83
+scripts/migration/pdc-sync-machine-secrets.sh 1  # #83
+scripts/migration/preflight-check.sh 4  # #83
+scripts/reimage/cloud-init-from-inventory.sh 3  # #83
+scripts/reimage/preflight-check.sh 2  # #83
+scripts/router/unifi/20-home-ddns.sh 1  # #83
+scripts/test-template-syntax.sh 1  # #83
+scripts/vm/inventory-host-var.sh 1  # #82
+scripts/vm/inventory-set-host.sh 1  # #82
+scripts/vm/vm-create.sh 2  # #82
+scripts/vm/vm-lib.sh 18  # #82
+tests/integration/test_backup_converged.yml 3  # #85
+tests/integration/test_bastion_converged.yml 1  # #85
+tests/integration/test_dc_converged.yml 1  # #85
+tests/integration/test_ddns_converged.yml 6  # #85
+tests/integration/test_fileserver_converged.yml 1  # #85
+tests/structural/test_backup_layout.yml 4  # #85
+tests/structural/test_certbot_layout.yml 1  # #85
+tests/structural/test_domain_join_layout.yml 2  # #85
+tests/structural/test_host_firewall_layout.yml 2  # #85
+tests/structural/test_hypervisor_layout.yml 1  # #85
+tests/structural/test_k8s_layout.yml 2  # #85
+tests/structural/test_ldap_vip_layout.yml 1  # #85
+tests/structural/test_mail_relay_layout.yml 1  # #85
+tests/structural/test_migration_layout.yml 1  # #85
+tests/structural/test_nfs_client_layout.yml 1  # #85
+tests/structural/test_nfs_server_layout.yml 1  # #85
+tests/structural/test_reverse_proxy_layout.yml 2  # #85
+tests/structural/test_samba_dc_layout.yml 1  # #85
+tests/structural/test_samba_fileserver_layout.yml 2  # #85
+tests/structural/test_software_layout.yml 3  # #85
+tests/structural/test_unattended_upgrades_layout.yml 3  # #85
+tests/structural/test_vm_provisioning_layout.yml 1  # #85
