@@ -74,7 +74,8 @@
       - scripts/vm
       - scripts/test-prod-safety.sh
       - tests/structural
-      - CONTEXT.md
+      - GLOSSARY.md
+      - CONTRIBUTING.md
       - docs/ROADMAP.md
       - docs/vault-schema.md
       - docs/run-order.md

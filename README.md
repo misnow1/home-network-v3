@@ -54,6 +54,8 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the slice plan and deferred work.
 
 | Path | Purpose |
 |---|---|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Rules for changes: tests, code, prose and review |
+| [GLOSSARY.md](GLOSSARY.md) | The terms that this repository uses |
 | `inventories/lab/` | Default inventory for development and integration tests |
 | `inventories/cka/` | CKA practice VMs on vlan3 (see [docs/cka-runbook.md](docs/cka-runbook.md)) |
 | `inventories/production/` | Gitignored production hosts — see [inventories/README.md](inventories/README.md) |
