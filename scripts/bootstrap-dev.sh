@@ -11,8 +11,8 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") [--skip-galaxy]
 
-Creates .venv using pyenv's Python when available, installs requirements.txt,
-and optionally installs Ansible Galaxy collections from requirements.yml.
+Creates .venv using pyenv's Python when available, installs requirements.txt
+and Vale, and optionally installs Ansible Galaxy collections from requirements.yml.
 EOF
 }
 
@@ -46,6 +46,7 @@ rm -rf .venv
 "${PY}" -m venv .venv
 .venv/bin/pip install -U pip
 .venv/bin/pip install -r requirements.txt
+"${ROOT}/scripts/install-vale.sh" "${ROOT}/.venv/bin"
 
 if [[ "${SKIP_GALAXY}" -eq 0 ]]; then
   .venv/bin/ansible-galaxy collection install -r requirements.yml

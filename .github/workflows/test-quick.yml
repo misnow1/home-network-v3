@@ -25,6 +25,11 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
+      - name: Install Vale
+        run: |
+          ./scripts/install-vale.sh "${HOME}/.local/bin"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+
       - name: Cache Galaxy collections
         uses: actions/cache@v6
         with:

@@ -76,6 +76,7 @@
       - tests/structural
       - GLOSSARY.md
       - CONTRIBUTING.md
+      - .vale.ini
       - docs/ROADMAP.md
       - docs/vault-schema.md
       - docs/run-order.md

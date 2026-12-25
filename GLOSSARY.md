@@ -52,7 +52,7 @@ _Avoid_: bare "break-glass", operator account
 ### Work and tests
 
 **Slice**:
-A numbered roadmap item that is delivered and proven from end to end.
+A numbered roadmap item that someone delivers and proves from end to end.
 _Avoid_: phase, milestone
 
 **Integration slice**:
@@ -91,7 +91,7 @@ The web application firewall blocks its detections.
 ### Identity and DNS
 
 **Replica DC**:
-A domain controller that joined an existing domain.
+A domain controller that joined an existing domain after its creation.
 _Avoid_: secondary DC, backup DC
 
 **Domain member**:

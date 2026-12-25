@@ -1,0 +1,7 @@
+---
+extends: existence
+message: "Possible passive voice: '%s'. Name the actor if you can."
+level: warning
+ignorecase: true
+tokens:
+  - '(?:am|is|are|was|were|be|been|being)\s+(?:not\s+)?(?:\w+ed|built|done|kept|made|run|sent|set|shown|written)'

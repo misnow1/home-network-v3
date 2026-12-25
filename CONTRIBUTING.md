@@ -63,8 +63,11 @@ Do not embed one language in another. Indentation and quoting break easily.
 
 ## Prose
 
-Write in Simplified Technical English. CI checks Markdown files against rules that are based on ASD-STE100.
+Write in Simplified Technical English. CI checks Markdown files with rules that follow ideas from ASD-STE100.
 These rules do not prove compliance with that standard.
+
+Run `./scripts/lint-prose.sh` to check your files. Old files that fail are in `.prose-lint-exempt`.
+When you fix one, remove its line. Do not add new files to that list.
 
 - Put one idea in each sentence.
 - Use 25 words at most. Aim for 20 words in procedures.
