@@ -102,3 +102,14 @@
       args:
         executable: /bin/bash
       changed_when: false
+
+    - name: Paperless | assert database root and app passwords are separate and have no default
+      ansible.builtin.shell: |
+        compose="{{ role_dir }}/templates/docker-compose.yml.j2"
+        grep -qF 'MARIADB_ROOT_PASSWORD: ${PAPERLESS_DB_ROOT_PASSWORD}' "$compose"
+        grep -q '^PAPERLESS_DB_ROOT_PASSWORD=' "{{ role_dir }}/templates/compose.env.j2"
+        ! grep -q "default('paperless')" "{{ role_dir }}/defaults/main.yml"
+        grep -qF 'paperless_db_root_password != paperless_db_password' "{{ role_dir }}/tasks/main.yml"
+      args:
+        executable: /bin/bash
+      changed_when: false
