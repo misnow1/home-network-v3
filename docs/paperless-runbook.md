@@ -58,6 +58,31 @@ ansible-playbook playbooks/paperless.yml   --limit kif.home.2123studios.com -e a
 ansible-playbook playbooks/paperless.yml   --limit kif.home.2123studios.com -e allow_production=true
 ```
 
+## Rotate the database passwords
+
+MariaDB reads `MARIADB_PASSWORD` and `MARIADB_ROOT_PASSWORD` only when it first creates the
+database, so change them inside MariaDB **and** in the vault. Use `openssl rand -hex 32` for each
+(hex needs no quoting in SQL or the compose `.env`).
+
+1. Dump the database:
+   ```bash
+   (umask 077; docker exec paperless-db-1 sh -c \
+     'mariadb-dump -h localhost -uroot -p"$MARIADB_ROOT_PASSWORD" --single-transaction paperless' \
+     > ~/paperless-pre-rotation.sql) && tail -1 ~/paperless-pre-rotation.sql
+   ```
+2. Set `vault_paperless_db_password` and `vault_paperless_db_root_password`, then preview the converge.
+3. Change the passwords in MariaDB, then converge **straight away**: Paperless cannot open new
+   database connections in between.
+   ```bash
+   read -rs "APP?App password: "; echo; read -rs "ROOT?Root password: "; echo   # zsh
+   printf "ALTER USER 'paperless'@'%%' IDENTIFIED BY '%s';\nALTER USER 'root'@'%%' IDENTIFIED BY '%s';\nALTER USER 'root'@'localhost' IDENTIFIED BY '%s';\n" \
+     "$APP" "$ROOT" "$ROOT" |
+     docker exec -i paperless-db-1 sh -c 'mariadb -h localhost -uroot -p"$MARIADB_ROOT_PASSWORD"'
+   unset APP ROOT
+   ```
+4. Check that the web UI loads and `docker compose logs webserver` shows no access-denied errors,
+   then delete the dump.
+
 ## Onboard a user
 
 1. AD account with unix attributes, in `g-paperless`.
