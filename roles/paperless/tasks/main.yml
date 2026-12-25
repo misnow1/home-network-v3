@@ -4,6 +4,8 @@
     that:
       - docker_engine_enabled | default(false) | bool
       - paperless_secret_key | length > 0
+      - paperless_db_password | length > 0 and paperless_db_password != 'paperless'
+      - paperless_db_root_password | length > 0 and paperless_db_root_password != paperless_db_password
       - paperless_gpt_api_token | length > 0
       - paperless_openai_api_key | length > 0
       - (not paperless_webdav_enabled | bool) or paperless_webdav_ldap_bind_password | length > 0
@@ -11,7 +13,7 @@
       - paperless_default_owner | length > 0
     fail_msg: >-
       Paperless needs docker_engine_enabled, paperless_users, and vault values
-      vault_paperless_secret_key / _gpt_api_token / _openai_api_key. See docs/paperless-runbook.md.
+      vault_paperless_secret_key / _db_password / _db_root_password / _gpt_api_token / _openai_api_key. See docs/paperless-runbook.md.
   when: paperless_enabled | bool
   no_log: true
 

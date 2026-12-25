@@ -35,7 +35,10 @@ paperless_gpt_allowed_cidrs:
 
 # --- Secrets (vault) --------------------------------------------------------
 paperless_secret_key: "{{ vault_paperless_secret_key | default('') }}"
-paperless_db_password: "{{ vault_paperless_db_password | default('paperless') }}"
+# MariaDB app and root passwords: both required, and different from each other. MariaDB only reads
+# them when it first creates the database; to change them later see docs/paperless-runbook.md.
+paperless_db_password: "{{ vault_paperless_db_password | default('') }}"
+paperless_db_root_password: "{{ vault_paperless_db_root_password | default('') }}"
 paperless_openai_api_key: "{{ vault_paperless_openai_api_key | default('') }}"
 # Token of a Paperless user that paperless-gpt authenticates as.
 paperless_gpt_api_token: "{{ vault_paperless_gpt_api_token | default('') }}"
