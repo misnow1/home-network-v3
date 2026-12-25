@@ -31,7 +31,8 @@ Do not embed one language in another. Indentation and quoting break easily.
 - You can use `cat <<EOF` for plain text, such as usage messages.
 - You can use short `awk`, `sed` and `jq` filters. Use a template for configuration files.
 
-`scripts/check-inline-code.py` checks this rule.
+`scripts/check-inline-code.py` checks this rule. Old files that fail are in `.inline-code-exempt`.
+When you fix one, remove its line. Do not add new files to that list.
 
 ## Pull requests
 

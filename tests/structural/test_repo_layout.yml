@@ -77,6 +77,7 @@
       - GLOSSARY.md
       - CONTRIBUTING.md
       - .vale.ini
+      - scripts/check-inline-code.py
       - docs/ROADMAP.md
       - docs/vault-schema.md
       - docs/run-order.md

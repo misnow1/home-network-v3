@@ -1,0 +1,14 @@
+---
+- name: Short pipeline
+  ansible.builtin.shell: |
+    set -o pipefail
+    getent passwd | awk -F: '{print $1}'
+- name: Module arguments are not shell
+  ansible.builtin.copy:
+    content: |
+      one
+      two
+      three
+      four
+      five
+      six

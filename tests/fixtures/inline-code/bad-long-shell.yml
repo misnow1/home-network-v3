@@ -1,0 +1,10 @@
+---
+- name: Long shell block
+  ansible.builtin.shell:
+    cmd: |
+      echo one
+      echo two
+      echo three
+      echo four
+      echo five
+      echo six

@@ -30,6 +30,10 @@ main() {
   "${ROOT}/scripts/test-prose-lint.sh"
   "${ROOT}/scripts/lint-prose.sh"
 
+  log_info "Tier 1 — inline-code check"
+  "${ROOT}/scripts/test-check-inline-code.sh"
+  "${ROOT}/scripts/check-inline-code.py"
+
   log_info "Tier 1 — ansible-lint"
   (cd "${ROOT}" && ansible-lint)
 
