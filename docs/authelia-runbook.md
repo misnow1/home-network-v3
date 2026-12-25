@@ -65,18 +65,6 @@ access_control:
   rules:
     - domain: auth.2123studios.com
       policy: bypass
-    - domain: guacamole.2123studios.com
-      policy: two_factor
-      subject:
-        - "group:domain users"
-    - domain:
-        - bastion.2123studios.com
-        - kif.2123studios.com
-      resources:
-        - "^/guacamole([/?].*)?$"
-      policy: two_factor
-      subject:
-        - "group:domain users"
     - domain:
         - bastion.2123studios.com
         - kif.2123studios.com
@@ -99,9 +87,6 @@ cd /srv/docker/authelia && sudo docker compose up -d
 ```
 
 ### MFA
-
-Guacamole grants remote desktop into the LAN, so every hostname that serves it uses
-**two_factor** (above). Enroll TOTP or WebAuthn for your users before applying the rules.
 
 Review Authelia registration policy and ensure admin-capable AD accounts use MFA.
 Password-only AD auth behind Authelia is weaker than Kerberos SSH on the bastion.
@@ -147,7 +132,7 @@ services:
       - "192.168.7.152:9191:9091"
 ```
 
-Apply the same pattern for Guacamole, Paperless, and Plex. **Transmission** splits
+Apply the same pattern for Paperless and Plex. **Transmission** splits
 RPC (proxy-only) from peer traffic (Internet):
 
 ```yaml

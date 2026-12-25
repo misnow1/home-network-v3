@@ -31,7 +31,6 @@ Public exposure decisions for services proxied through **proxy01** (reverse prox
 
 | Service | FQDN / path | Notes |
 |---|---|---|
-| Guacamole | `guacamole.2123studios.com`, `bastion.2123studios.com/guacamole`, `kif.2123studios.com/guacamole` | Remote desktop — high risk; MFA recommended |
 | Transmission | `bastion.2123studios.com/transmission`, `kif.2123studios.com/transmission` | BitTorrent UI (RPC on VLAN 4; peer port on VLAN 1) |
 
 Access rules live in Authelia `configuration.yml` on kif — see
@@ -55,7 +54,6 @@ VLAN 4 remains L2-only (no gateway) — see [adr/002-docker-edge-vlan.md](adr/00
 These apps **can** be moved off public DNS / UniFi port-forwards if remote household
 access is not required:
 
-- Guacamole — prefer site-to-site VPN + internal URL for admin-only remote desktop
 - Transmission — LAN or VPN only
 - Paperless — only if the mobile app is abandoned or gains Authelia/OIDC support
 

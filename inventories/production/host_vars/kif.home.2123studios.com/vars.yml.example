@@ -225,9 +225,6 @@ backup_ad_source_ssh_host: dc1.home.2123studios.com
 backup_ad_ssh_identity: /home/misnow1/workspace/home-network-v3/scripts/vm/keys/prod_id_ed25519
 # Named volumes: verify with `docker volume ls` after compose is up.
 backup_docker_volumes:
-  - name: guacamole_mariadb_data
-    backup_class: crash_consistent
-    notes: Guacamole MariaDB — compose project prefix
   - name: paperless_dbdata
     backup_class: crash_consistent
     notes: Paperless MariaDB
@@ -337,7 +334,6 @@ host_firewall_edge_proxy_cidrs:
   # - 192.168.7.99/32 # edge keepalived VIP on vlan4 — add when Slice 28+ is deployed
 host_firewall_edge_published_ports:
   - 9191   # Authelia
-  - 4080   # Guacamole
   - 8000   # Paperless
   - 9091   # Transmission RPC (Authelia-protected via proxy)
   - 32400  # Plex

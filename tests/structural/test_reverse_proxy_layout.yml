@@ -94,8 +94,8 @@
 
     - name: Reverse proxy | assert production example Authelia and Paperless mobile-app exception
       ansible.builtin.shell: |
-        # Guacamole paths require Authelia
-        grep -A8 '/guacamole' "{{ rp_example }}" | grep -q 'auth_required: true'
+        # Transmission has no login of its own that we rely on: it requires Authelia
+        grep -A8 'path: /transmission' "{{ rp_example }}" | grep -q 'auth_required: true'
         # Paperless must NOT use Authelia (iOS Paperless-ngx app cannot follow redirects)
         ! grep -A8 'name: paperless.2123studios.com' "{{ rp_example }}" | grep -q 'auth_required: true'
         grep -q 'reverse_proxy_rate_limit_zones' "{{ rp_example }}"

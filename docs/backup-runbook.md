@@ -109,7 +109,7 @@ kif host_vars (see `vars.yml.example`):
 - Repo: `/archive/restic/prod-backup` (RAID6). `backup_offsite_copy_enabled: false`.
 - Paths: `/home`, `/archive` (exclude `restic`, `*/kopia`, `pre-reimage-*`),
   `/media/software`, `/media/teslausb`, `/srv/docker`, `/var/backups/ad`.
-- Docker named volumes for Guacamole/Paperless DBs (crash-consistent stop/start).
+- Docker named volumes for the Paperless DB and data (crash-consistent stop/start).
 - Authelia Valkey/Plex/Transmission config live under `/srv/docker` bind mounts.
 - KopiaUI on calculon2 writes `/archive/<user>/kopia/<hostname>` — restic excludes it.
 - AD: `backup_ad_enabled: true` on kif; `backup_ad_source: true` on dc1.
