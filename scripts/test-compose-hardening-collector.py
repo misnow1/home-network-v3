@@ -52,9 +52,8 @@ class MountTest(unittest.TestCase):
 
 class ArgumentsTest(unittest.TestCase):
     def test_only_the_command_lines_of_the_policy_are_known(self):
-        self.assertEqual(
-            collect.known_arguments(POLICY), {"bash ./run svc-cron", "sleep infinity"}
-        )
+        expected = {"bash ./run svc-cron", "sleep infinity", "busybox crond -f -S -l 5"}
+        self.assertEqual(collect.known_arguments(POLICY), expected)
 
 
 if __name__ == "__main__":

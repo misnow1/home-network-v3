@@ -110,8 +110,9 @@ compose_hardening_policy:
             - {name: s6-supervise}
             - {name: s6-linux-init-s}
             - {name: s6-ipcserverd}
-            - {args: "bash ./run svc-cron"}
-            - {args: "sleep infinity", parent_args: "bash ./run svc-cron"}
+            # The image starts crond as root. Its root jobs only run directories that are empty.
+            # crond runs the blocklist update as the stack account. The check does not read crontabs.
+            - {args: "busybox crond -f -S -l 5"}
 
     busylight-webhook:
       account: {name: busylight, uid: 10011, gid: 10011}
