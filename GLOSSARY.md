@@ -45,6 +45,10 @@ The moment when production traffic or authority moves from an old system to its 
 An explicit opt-in that lets a guarded playbook run against **Production**.
 _Avoid_: bare "break-glass"
 
+**Stack account**:
+The one host account that the app, cache and database of a compose stack run as.
+_Avoid_: service user, container user
+
 **Break-glass account**:
 A local login that works when Active Directory does not.
 _Avoid_: bare "break-glass", operator account

@@ -1,0 +1,79 @@
+---
+# Prepare the database and cache volumes for a move to the Paperless account.
+# It does nothing when both volumes already have the correct owner. See docs/paperless-runbook.md.
+- name: Paperless | Pull the pinned images before anything stops
+  ansible.builtin.include_tasks: pull.yml
+  loop:
+    - "{{ paperless_image }}"
+    - "{{ paperless_gpt_image }}"
+    - "{{ paperless_broker_image }}"
+    - "{{ paperless_db_image }}"
+    - "{{ paperless_webdav_image }}"
+  loop_control:
+    loop_var: paperless_pull_image
+  when: not ansible_check_mode
+
+- name: Paperless | Find the database and cache volumes
+  ansible.builtin.command:
+    # By name: a volume that a restore created has no Compose label.
+    argv: [docker, volume, ls, --quiet]
+  register: paperless_volume_list
+  changed_when: false
+  check_mode: false
+
+- name: Paperless | List the existing volumes
+  ansible.builtin.set_fact:
+    paperless_volumes: >-
+      {{ [paperless_compose_project ~ '_dbdata', paperless_compose_project ~ '_redisdata']
+         | intersect(paperless_volume_list.stdout_lines) }}
+
+- name: Paperless | Find files with another owner
+  ansible.builtin.command:
+    argv:
+      - find
+      - "{{ paperless_volume_root }}/{{ item }}/_data"
+      # The database and the cache delete temporary files while find runs.
+      - -ignore_readdir_race
+      - "("
+      - "!"
+      - -uid
+      - "{{ paperless_container_uid }}"
+      - -o
+      - "!"
+      - -gid
+      - "{{ paperless_container_gid }}"
+      - ")"
+      - -print
+      - -quit
+  loop: "{{ paperless_volumes }}"
+  register: paperless_foreign_files
+  changed_when: false
+  check_mode: false
+
+- name: Paperless | Read the format of the cache dump
+  ansible.builtin.include_tasks: dump.yml
+
+- name: Paperless | Decide what the migration must do
+  ansible.builtin.set_fact:
+    paperless_reown: "{{ paperless_foreign_files.results | map(attribute='stdout') | select | list | length > 0 }}"
+    # The old cache is in use if its volume has another owner, even before it writes a dump.
+    # A Redis dump also shows it, after a run that stopped half way.
+    paperless_old_cache: >-
+      {{ paperless_dump_format == 'REDIS'
+         or (paperless_dump_format == ''
+             and (paperless_foreign_files.results | selectattr('item', 'search', '_redisdata$')
+                  | map(attribute='stdout') | select | list | length > 0)) }}
+
+- name: Paperless | Report the migration
+  ansible.builtin.debug:
+    msg: >-
+      Migration: the stack stops, and the database and cache volumes change owner to
+      {{ paperless_container_uid }}:{{ paperless_container_gid }}.
+      {{ 'The task queue is drained and the Redis dump is deleted.' if paperless_old_cache else '' }}
+  when: paperless_reown or paperless_old_cache
+
+- name: Paperless | Stop the old stack
+  ansible.builtin.include_tasks: stop.yml
+  when:
+    - paperless_reown or paperless_old_cache
+    - not ansible_check_mode

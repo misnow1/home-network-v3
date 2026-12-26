@@ -4,6 +4,7 @@
 Reads facts from standard input (see compose_hardening_collect.py).
 Exit status: 0 if the broken rules are the expected ones (by default, none),
 1 if they are not, and 2 if the input cannot be judged.
+With --expect-violations, the violations themselves must be the expected ones.
 """
 
 import argparse
@@ -260,13 +261,26 @@ def parse_rules(text):
     return rules
 
 
+def parse_violations(text):
+    violations = json.loads(text)
+    if not isinstance(violations, list) or not all(isinstance(item, str) for item in violations):
+        raise ValueError("expected violations must be a JSON list of strings")
+    return {f"FAIL {item}" for item in violations}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--policy", required=True, help="YAML file that states the rules")
     parser.add_argument("--expect-rules", default="", help="comma-separated rules that must fail")
+    parser.add_argument(
+        "--expect-violations",
+        default="[]",
+        help="JSON list of the violations that must be reported, without the word FAIL",
+    )
     options = parser.parse_args()
     try:
         expected = parse_rules(options.expect_rules)
+        expected_lines = parse_violations(options.expect_violations)
         with open(options.policy, encoding="utf-8") as handle:
             policy = yaml.safe_load(handle)["compose_hardening_policy"]
         report = check(json.load(sys.stdin), policy)
@@ -281,7 +295,14 @@ def main():
     print(f"Result: {len(ordered)} violations, {len(report.warnings)} warnings.")
     if expected and broken != expected:
         print(f"ERROR expected rules {sorted(expected)}, broken rules {sorted(broken)}")
-    return 0 if broken == expected else 1
+    if not expected_lines:
+        return 0 if broken == expected else 1
+    found = {line for _, line in ordered}
+    for line in sorted(found - expected_lines):
+        print(f"ERROR not expected: {line}")
+    for line in sorted(expected_lines - found):
+        print(f"ERROR expected but not reported: {line}")
+    return 0 if found == expected_lines else 1
 
 
 if __name__ == "__main__":

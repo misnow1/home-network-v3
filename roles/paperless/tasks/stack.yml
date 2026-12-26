@@ -10,6 +10,10 @@
     - "{{ paperless_install_root }}"
     - "{{ paperless_install_root }}/webdav"
 
+# Before the templates: the old compose file must still be in place while the old stack drains.
+- name: Paperless | Migrate the database and cache volumes
+  ansible.builtin.include_tasks: migrate.yml
+
 - name: Paperless | docker-compose.yml
   ansible.builtin.template:
     src: docker-compose.yml.j2
@@ -60,5 +64,12 @@
   notify: Paperless restart webdav
   no_log: true
 
+- name: Paperless | Database and cache volume ownership
+  ansible.builtin.include_tasks: volumes.yml
+
 - name: Paperless | Apply stack now so the API is reachable below
   ansible.builtin.meta: flush_handlers
+
+- name: Paperless | Start services that do not run
+  ansible.builtin.include_tasks: up.yml
+  when: not ansible_check_mode

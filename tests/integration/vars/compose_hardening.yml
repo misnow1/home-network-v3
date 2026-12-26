@@ -59,7 +59,9 @@ compose_hardening_policy:
         - {path: /home/paperless/gpt/pdf, max_mode: "0700"}
         # httpd reads this file as root when it starts.
         - {path: /srv/docker/paperless/webdav/httpd.conf, max_mode: "0600", owner: 0}
-        - {path: /var/lib/docker/volumes/paperless_redisdata/_data, max_mode: "0750"}
+        # 0700: the group of the account has people in it.
+        - {path: /var/lib/docker/volumes/paperless_dbdata/_data, max_mode: "0700"}
+        - {path: /var/lib/docker/volumes/paperless_redisdata/_data, max_mode: "0700"}
       services:
         webserver:
           root_processes:

@@ -249,6 +249,64 @@ run_hypervisor_integration() {
   "${ROOT}/scripts/lab/vm-destroy.sh" "${LAB_HOST}"
 }
 
+run_paperless_integration() {
+  local setup=tests/integration/setup_lab_paperless.yml
+  local assertions=tests/integration/test_paperless_converged.yml
+  local migration
+
+  log_info "Integration VM lifecycle for ${LAB_HOST} (slice=paperless)"
+  "${ROOT}/scripts/lab/vm-destroy.sh" "${LAB_HOST}" || true
+  "${ROOT}/scripts/lab/vm-create.sh" "${LAB_HOST}"
+  "${ROOT}/scripts/lab/wait-ssh.sh" "${LAB_HOST}"
+
+  log_info "Starting the old Paperless stack on ${LAB_HOST}"
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}"
+
+  log_info "Proving that a stopped old stack is not migrated"
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=stop
+  if run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}"; then
+    die "the converge deleted a cache dump without a drain"
+  fi
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=start
+
+  # The migration must also drain and delete the dump when Redis has not written one yet.
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=nodump
+
+  log_info "Previewing the migration on ${LAB_HOST}"
+  run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}" --check
+
+  log_info "Converging Paperless on ${LAB_HOST} (migration)"
+  migration="$(run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}")" ||
+    die "the migration failed: ${migration}"
+  printf '%s\n' "${migration}"
+  grep -A1 -F 'Paperless | Drain the task queue' <<<"${migration}" | grep -q '^changed:' ||
+    die "the migration did not drain the task queue"
+
+  log_info "Converging Paperless on ${LAB_HOST} (idempotency check)"
+  assert_ansible_playbook_idempotent "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}"
+
+  log_info "Running Paperless convergence assertions"
+  run_ansible_playbook "${ROOT}" "${assertions}" --limit "${LAB_HOST}"
+
+  log_info "Running the hardening check on ${LAB_HOST}"
+  run_ansible_playbook "${ROOT}" tests/integration/test_compose_hardening.yml --limit "${LAB_HOST}" \
+    -e "@${ROOT}/tests/integration/vars/compose_hardening_paperless_lab.yml"
+
+  log_info "Proving that a converge starts a stack that does not run"
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=down
+  run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}"
+  run_ansible_playbook "${ROOT}" "${assertions}" --limit "${LAB_HOST}"
+
+  log_info "Converging a fresh install on ${LAB_HOST}"
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=reset
+  run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}"
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=admin
+  run_ansible_playbook "${ROOT}" "${assertions}" --limit "${LAB_HOST}" -e paperless_lab_old_data=false
+
+  log_info "Destroying integration test VM ${LAB_HOST}"
+  "${ROOT}/scripts/lab/vm-destroy.sh" "${LAB_HOST}"
+}
+
 run_fileserver_integration() {
   provision_lab_dc
 
@@ -462,6 +520,9 @@ main() {
       ;;
     hypervisor)
       run_hypervisor_integration
+      ;;
+    paperless)
+      run_paperless_integration
       ;;
     fileserver)
       run_fileserver_integration
