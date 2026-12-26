@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Prove that each hardening rule fails, using tests/fixtures/compose-hardening.
+# No Docker is necessary.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/common.sh
+source "${ROOT}/scripts/lib/common.sh"
+
+FIXTURES="${ROOT}/tests/fixtures/compose-hardening"
+RULES=(
+  process-id root-process account capabilities cache-healthcheck image-pin
+  shared-image file-mode broad-mount public-port unknown-stack
+)
+
+output=""
+status=0
+
+check() {
+  local fixture="$1"
+  shift
+  status=0
+  output="$(python3 "${ROOT}/tests/integration/files/compose_hardening_check.py" \
+    --policy "${FIXTURES}/policy.yml" "$@" <"${FIXTURES}/${fixture}.json")" || status=$?
+}
+
+broken_rules() {
+  awk '$1 == "FAIL" { print $2 }' <<<"${output}" | sort -u | tr '\n' ' '
+}
+
+# expect <fixture> <exit status> <broken rules, sorted>
+expect() {
+  local fixture="$1" wanted_status="$2" wanted_rules="$3" rules
+  check "${fixture}"
+  rules="$(broken_rules)"
+  [[ "${status}" -eq "${wanted_status}" ]] ||
+    die "${fixture}: exit ${status}, expected ${wanted_status}: ${output}"
+  [[ "${rules% }" == "${wanted_rules}" ]] ||
+    die "${fixture}: broke '${rules% }', expected '${wanted_rules}': ${output}"
+}
+
+expect_line() {
+  grep -qF -- "$1" <<<"${output}" || die "missing '$1' in: ${output}"
+}
+
+main() {
+  ensure_venv_path "${ROOT}"
+
+  expect good 0 ""
+  expect_line "Result: 0 violations, 0 warnings."
+  expect_line "ROOT media/server: httpd is a permitted supervisor"
+
+  local rule fixture found
+  for rule in "${RULES[@]}"; do
+    found=0
+    for fixture in "${FIXTURES}/bad-${rule}"*.json; do
+      [[ -f "${fixture}" ]] || continue
+      found=1
+      expect "$(basename "${fixture}" .json)" 1 "${rule}"
+    done
+    [[ "${found}" -eq 1 ]] || die "no bad fixture for the rule ${rule}"
+  done
+
+  expect many 1 "cache-healthcheck capabilities image-pin public-port unknown-stack"
+
+  expect stopped 0 ""
+  expect_line "WARN media: not running"
+  expect_line "WARN app/cache: not running"
+  expect_line "WARN app: /srv/docker/app/absent-is-reported does not exist"
+
+  expect empty 0 ""
+  expect_line "Result: 0 violations, 0 warnings."
+
+  check many --expect-rules cache-healthcheck,capabilities,image-pin,public-port,unknown-stack
+  [[ "${status}" -eq 0 ]] || die "expected rules: exit ${status}: ${output}"
+  check many --expect-rules capabilities
+  [[ "${status}" -eq 1 ]] || die "too few expected rules: exit ${status}: ${output}"
+  check good --expect-rules capabilities
+  [[ "${status}" -eq 1 ]] || die "a rule that did not fail: exit ${status}: ${output}"
+  check good --expect-rules no-such-rule
+  [[ "${status}" -eq 2 ]] || die "unknown rule: exit ${status}: ${output}"
+  status=0
+  python3 "${ROOT}/tests/integration/files/compose_hardening_check.py" \
+    --policy "${FIXTURES}/policy.yml" </dev/null >/dev/null || status=$?
+  [[ "${status}" -eq 2 ]] || die "empty input: exit ${status}, expected 2"
+
+  log_info "hardening check rules passed"
+}
+
+main "$@"

@@ -62,6 +62,10 @@ _Avoid_: bare "slice"
 **Tier 1, Tier 2, Tier 3**:
 The three test levels: linters and syntax, structural tests, and integration tests on **Lab** machines.
 
+**Hardening check**:
+The read-only test that reports every security rule that the compose stacks on a host break.
+_Avoid_: audit, scan
+
 ### Edge
 
 **Edge**:

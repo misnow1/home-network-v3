@@ -1,0 +1,16 @@
+---
+# A stack that breaks every hardening rule. Lab only. See setup_lab_hardening_stack.yml.
+
+services:
+  cache:
+    image: docker.io/valkey/valkey:8-alpine
+    cap_add:
+      - CHOWN
+    ports:
+      - "0.0.0.0:16379:6379"
+    volumes:
+      - /etc:/host-etc:ro
+
+  supervisor:
+    image: docker.io/library/alpine:3.20
+    command: sleep infinity

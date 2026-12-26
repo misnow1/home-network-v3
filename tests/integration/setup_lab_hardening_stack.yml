@@ -1,0 +1,53 @@
+---
+# Start a stack that breaks every hardening rule, so that the lab can prove the check.
+
+- name: Lab — start the hardening probe stack
+  hosts: hypervisors
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Refuse any inventory but the lab
+      ansible.builtin.assert:
+        that: inventory_dir is search('/lab')
+
+    - name: Create the probe directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /srv/docker/probe
+        - /srv/docker/probe/data
+        - /srv/docker/probe-leftover
+
+    - name: Copy the probe compose file
+      ansible.builtin.copy:
+        src: files/hardening_probe_compose.yml
+        dest: /srv/docker/probe/docker-compose.yml
+        mode: "0644"
+
+    - name: Create a readable secret file
+      ansible.builtin.copy:
+        content: "PROBE=not-a-secret\n"
+        dest: /srv/docker/probe/.env
+        mode: "0644"
+
+    - name: Create a world-writable file
+      ansible.builtin.file:
+        path: /srv/docker/probe/data/open
+        state: touch
+        mode: "0666"
+
+    - name: Start the probe stack
+      ansible.builtin.command:
+        argv: [docker, compose, up, --detach, --wait]
+        chdir: /srv/docker/probe
+      changed_when: true
+
+    - name: Wait for the cache entrypoint to drop root
+      ansible.builtin.command: docker top probe-cache-1 -eo uid,comm
+      register: probe_top
+      changed_when: false
+      until: "'valkey-server' in probe_top.stdout and probe_top.stdout is not search('(?m)^(0|root)\\s')"
+      retries: 30
+      delay: 2

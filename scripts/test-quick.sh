@@ -39,6 +39,9 @@ main() {
 
   log_info "Tier 1 — ansible-playbook --syntax-check"
   run_ansible_syntax_check "${ROOT}"
+  run_ansible_playbook "${ROOT}" --syntax-check \
+    "${ROOT}/tests/integration/setup_lab_hardening_stack.yml" \
+    "${ROOT}/tests/integration/test_compose_hardening.yml"
 
   log_info "Tier 1 — role template Jinja syntax"
   bash "${ROOT}/scripts/test-template-syntax.sh"
@@ -48,6 +51,9 @@ main() {
 
   log_info "Tier 1 — offsite bundle script tests"
   "${ROOT}/scripts/test-backup-offsite-bundle.sh"
+
+  log_info "Tier 1 — hardening check rule tests"
+  "${ROOT}/scripts/test-compose-hardening.sh"
 
   log_info "Tier 1 — vm-create dry-run smoke test"
   "${ROOT}/scripts/test-vm-create-dry-run.sh"

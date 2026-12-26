@@ -1,0 +1,74 @@
+---
+# Structural tests for the Hardening check. scripts/test-compose-hardening.sh tests the rules.
+
+- name: Structural — hardening check layout
+  hosts: localhost
+  gather_facts: false
+  vars:
+    tests_root: "{{ playbook_dir | dirname }}"
+    integration: "{{ tests_root }}/integration"
+    policy_file: "{{ integration }}/vars/compose_hardening.yml"
+    policy: "{{ (lookup('ansible.builtin.file', policy_file) | from_yaml).compose_hardening_policy }}"
+    stacks: "{{ policy.stacks.values() | list }}"
+    check_tasks: >-
+      {{ (lookup('ansible.builtin.file', integration ~ '/test_compose_hardening.yml') | from_yaml).0.tasks }}
+  tasks:
+    - name: Hardening | assert the policy names the stacks on kif
+      ansible.builtin.assert:
+        that:
+          - >-
+            ['authelia', 'busylight-webhook', 'paperless', 'plex', 'transmission']
+            is subset(policy.stacks.keys() | list)
+
+    - name: Hardening | assert each stack has an account with ids
+      ansible.builtin.assert:
+        that:
+          - item.value.account.name | length > 0
+          - item.value.account.uid | int >= 10000
+          - item.value.account.gid | int >= 10000
+      loop: "{{ policy.stacks | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Hardening | assert each mode limit is an octal string
+      ansible.builtin.assert:
+        that: item.max_mode is match('^0[0-7]{3}$')
+      loop: "{{ stacks | selectattr('private_paths', 'defined') | map(attribute='private_paths') | flatten }}"
+
+    - name: Hardening | assert only Plex can use host networking
+      ansible.builtin.assert:
+        that:
+          - >-
+            (policy.stacks | dict2items | selectattr('value.host_network', 'defined')
+             | selectattr('value.host_network') | map(attribute='key') | list) == ['plex']
+
+    - name: Hardening | assert the collector never reads container environments
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.file', integration ~ '/files/compose_hardening_collect.py') is not search('\bEnv\b')
+
+    - name: Hardening | assert the playbook runs only the collector and the checker
+      vars:
+        modules: "{{ check_tasks | map('list') | flatten | select('match', '^ansible[.]builtin[.]') | list }}"
+        collect: "{{ check_tasks | selectattr('name', 'equalto', 'Collect the facts from the host') | first }}"
+        judge: "{{ check_tasks | selectattr('name', 'equalto', 'Judge the facts') | first }}"
+      ansible.builtin.assert:
+        that:
+          - modules | select('equalto', 'ansible.builtin.script') | list | length == 1
+          - modules | select('equalto', 'ansible.builtin.command') | list | length == 1
+          - >-
+            modules | difference(['ansible.builtin.include_vars', 'ansible.builtin.script', 'ansible.builtin.command',
+                                  'ansible.builtin.debug', 'ansible.builtin.assert']) | length == 0
+          - collect['ansible.builtin.script'].cmd is search('compose_hardening_collect[.]py')
+          - judge['ansible.builtin.command'].argv[1] is search('compose_hardening_check[.]py')
+
+    - name: Hardening | assert a host without stacks passes the real policy
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ integration }}/files/compose_hardening_check.py"
+          - --policy
+          - "{{ policy_file }}"
+        stdin: >-
+          {{ {'containers': [], 'networks': [], 'directories': [], 'paths': {},
+              'environment_files': {}, 'accounts': {}} | to_json }}
+      changed_when: false

@@ -1,0 +1,30 @@
+---
+# Rules for the lab probe stack. The check must report each rule that this file lists.
+
+compose_hardening_expected_rules:
+  - process-id
+  - root-process
+  - account
+  - capabilities
+  - cache-healthcheck
+  - image-pin
+  - shared-image
+  - file-mode
+  - broad-mount
+  - public-port
+  - unknown-stack
+
+compose_hardening_policy:
+  stack_root: /srv/docker
+  jobs:
+    cache:
+      processes: [valkey-server]
+      image: '^valkey/valkey:9(\.\d+){0,2}-alpine$'
+      image_name: Valkey 9 (Alpine)
+      healthcheck: '\bvalkey-cli\b.*\bping\b'
+  stacks:
+    probe:
+      # This account does not exist.
+      account: {name: probe-account, uid: 10999, gid: 10999}
+      private_paths:
+        - {path: /srv/docker/probe/data, max_mode: "0700"}
