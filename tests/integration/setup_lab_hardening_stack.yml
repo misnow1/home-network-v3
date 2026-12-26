@@ -48,6 +48,6 @@
       ansible.builtin.command: docker top probe-cache-1 -eo uid,pid,comm
       register: probe_top
       changed_when: false
-      until: "'valkey-server' in probe_top.stdout and probe_top.stdout is not search('(?m)^(0|root)\\s')"
+      until: probe_top.stdout is search('(?m)^[1-9]\\d*\\s+\\d+\\s+valkey-server')
       retries: 30
       delay: 2

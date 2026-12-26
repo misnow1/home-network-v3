@@ -234,9 +234,6 @@ run_hypervisor_integration() {
   log_info "Converging hypervisor on ${LAB_HOST} (idempotency check)"
   assert_ansible_playbook_idempotent "${ROOT}" playbooks/hypervisor.yml --limit "${LAB_HOST}"
 
-  log_info "Running hypervisor convergence assertions"
-  run_ansible_playbook "${ROOT}" tests/integration/test_hypervisor_converged.yml --limit "${LAB_HOST}"
-
   log_info "Running the hardening check on ${LAB_HOST} without stacks"
   run_ansible_playbook "${ROOT}" tests/integration/test_compose_hardening.yml --limit "${LAB_HOST}"
 
@@ -244,6 +241,9 @@ run_hypervisor_integration() {
   run_ansible_playbook "${ROOT}" tests/integration/setup_lab_hardening_stack.yml --limit "${LAB_HOST}"
   run_ansible_playbook "${ROOT}" tests/integration/test_compose_hardening.yml --limit "${LAB_HOST}" \
     -e "compose_hardening_policy_file=${ROOT}/tests/integration/vars/compose_hardening_probe.yml"
+
+  log_info "Running hypervisor convergence assertions"
+  run_ansible_playbook "${ROOT}" tests/integration/test_hypervisor_converged.yml --limit "${LAB_HOST}"
 
   log_info "Destroying integration test VM ${LAB_HOST}"
   "${ROOT}/scripts/lab/vm-destroy.sh" "${LAB_HOST}"
