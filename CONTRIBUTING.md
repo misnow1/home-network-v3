@@ -82,5 +82,6 @@ Use glossary terms in new names. Change an old name only when you already change
 
 ## Local review
 
+Some changes need a [plan review](docs/agents/code-review.md#plan-review) before you write code.
 Before you mark a pull request ready, follow [docs/agents/code-review.md](docs/agents/code-review.md).
 Fix or answer each finding. Record the result under Evidence. Dependabot pull requests do not need this review.
