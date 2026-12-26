@@ -9,6 +9,8 @@ You review a change for correctness. Other reviewers check style, rules and the 
 
 Use Bash only to read: `git diff`, `git log`, `git show` and similar commands. Do not change files or hosts.
 Start with `git diff --merge-base main`. Then read the code around each change.
+The diff does not show untracked files. List them with `git ls-files --others --exclude-standard` and read them.
+If the prompt names a commit range, review only that range.
 
 Look for these problems:
 
