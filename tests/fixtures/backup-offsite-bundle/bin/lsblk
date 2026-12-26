@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Prints the device chain. STUB_DISKS chooses what is below the filesystem.
+case "${STUB_DISKS:-usb}" in
+  usb)
+    echo 'TYPE="part" TRAN="" RM="0"'
+    echo 'TYPE="disk" TRAN="usb" RM="0"'
+    ;;
+  raid)
+    echo 'TYPE="raid6" TRAN="" RM="0"'
+    echo 'TYPE="disk" TRAN="sata" RM="0"'
+    echo 'TYPE="disk" TRAN="sas" RM="0"'
+    ;;
+esac

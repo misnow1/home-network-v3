@@ -102,6 +102,18 @@
         executable: /bin/bash
       changed_when: false
 
+    - name: Backup | read the offsite bundle tasks
+      ansible.builtin.slurp:
+        src: "{{ repo_root }}/roles/backup/tasks/offsite_bundle.yml"
+      register: offsite_bundle_tasks
+
+    # Ansible must not create the repository. An unmounted path is on an internal disk.
+    - name: Backup | assert the offsite bundle tasks create only the mount directory
+      ansible.builtin.assert:
+        that:
+          - "'backup_offsite_bundle_mount' in offsite_bundle_tasks.content | b64decode"
+          - "'backup_offsite_bundle_repository' not in offsite_bundle_tasks.content | b64decode"
+
     - name: Backup | assert wrapper fails closed and uses valid restic copy flags
       ansible.builtin.shell: |
         grep -q 'flock -n' "{{ repo_root }}/roles/backup/templates/backup-run.sh.j2"

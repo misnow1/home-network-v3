@@ -20,7 +20,7 @@ main() {
   ensure_vault_password_file "${ROOT}" >/dev/null
 
   log_info "Tier 1 — shellcheck"
-  mapfile -t shell_scripts < <(find "${ROOT}/scripts" -type f -name '*.sh' | sort)
+  mapfile -t shell_scripts < <(find "${ROOT}/scripts" "${ROOT}/roles/backup/files" -type f -name '*.sh' | sort)
   shellcheck -S warning "${shell_scripts[@]}"
 
   log_info "Tier 1 — yamllint"
@@ -45,6 +45,9 @@ main() {
 
   log_info "Tier 1 — dhcp-ddns-hook parse tests"
   "${ROOT}/scripts/test-dhcp-ddns-hook-parse.sh"
+
+  log_info "Tier 1 — offsite bundle script tests"
+  "${ROOT}/scripts/test-backup-offsite-bundle.sh"
 
   log_info "Tier 1 — vm-create dry-run smoke test"
   "${ROOT}/scripts/test-vm-create-dry-run.sh"

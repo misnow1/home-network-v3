@@ -219,6 +219,11 @@ backup_schedule_enabled: true
 backup_schedule_on_calendar: "02:30"
 backup_schedule_randomized_delay_sec: 300
 backup_offsite_copy_enabled: false
+# Offsite bundle on a USB disk (issue #55). Keep the timer off until you have the disk.
+backup_offsite_bundle_enabled: true
+backup_offsite_bundle_timer_enabled: false
+backup_offsite_bundle_mount: /mnt/restic-offsite-bundle
+backup_offsite_bundle_repository: /mnt/restic-offsite-bundle/restic
 backup_ad_enabled: true
 backup_ad_peer_ldap_uri: ldap://192.168.1.11
 backup_ad_source_ssh_host: dc1.home.2123studios.com

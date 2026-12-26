@@ -48,6 +48,7 @@ ansible-playbook playbooks/backup.yml --limit hv01.lab.test
 | Scheduled wrapper (opt-in) | `/usr/local/bin/backup-run.sh` + `ansible-backup.timer` |
 | AD orchestrator (kif, opt-in) | `/usr/local/bin/backup-ad.sh` + `ansible-backup-ad.timer` (01:15) |
 | AD helper (dc1) | `/usr/local/bin/backup-ad-offline.sh` + `/etc/default/backup-ad-offline` |
+| Offsite bundle (opt-in) | `/usr/local/bin/backup-offsite-bundle.sh` — USB disk only |
 
 Scope is declared in host_vars:
 
@@ -62,7 +63,9 @@ Scheduling variables (defaults off in lab):
 | `backup_schedule_enabled` | `false` | Enable systemd timer |
 | `backup_schedule_on_calendar` | `daily` | systemd `OnCalendar` expression |
 | `backup_offsite_repository` | `""` | Second restic repo path |
-| `backup_offsite_copy_enabled` | `false` | Run `restic copy` after backup |
+| `backup_offsite_copy_enabled` | `false` | Full-repo `restic copy` after backup (do not use on the same array) |
+| `backup_offsite_bundle_enabled` | `false` | Install the offsite bundle script (USB disk) |
+| `backup_offsite_bundle_timer_enabled` | `false` | Weekly run; keep off until you have the disk |
 | `backup_prune_enabled` | `true` | Apply retention after backup |
 | `backup_min_free_percent` | `15` | Abort (and mail) when repo filesystem is this low |
 | `backup_ad_enabled` | `false` | Kif AD orchestrator + timer |
@@ -183,10 +186,90 @@ Install is out of band. Repo layout: `\\kif\archive\<user>\kopia\<hostname>`
 5. AD restore is `playbooks/dc-restore.yml` from the staged tarball — **only on an
    isolated network** (a restored DC on the LAN is a rogue DC).
 
-### True 3-2-1 offsite (manual)
+### Offsite bundle (issue #55)
 
-The RAID6 restic repo is **on-host**. Periodically copy it to media unreachable from
-the LAN. ROADMAP Slice 23+ tracks SFTP/object-storage automation.
+The offsite bundle is a part of the nightly repository, plus the Kopia trees. The
+nightly job excludes those trees. The bundle does not contain all of `/archive`. It
+does not contain `/media/projects` (#54).
+
+| Item | How it gets to the disk |
+|---|---|
+| `/home` | `restic copy --tag home` |
+| Docker named volumes | `restic copy --tag docker` |
+| `/srv/docker` | `restic copy --tag docker-compose` |
+| AD tarball | `restic copy --tag ad` |
+| Kopia (`/archive/<user>/kopia`) | `restic backup` with `--tag kopia` |
+
+Only the paths in `backup_offsite_bundle_kopia_paths` are copied. Add the Kopia path of each new user.
+
+The script stops, and sends mail to `root`, in these cases:
+
+- No disk is mounted at `/mnt/restic-offsite-bundle`.
+- The disk is not a USB or removable disk.
+- The repository path is not below the mount path.
+- The disk stays too full after a prune.
+
+The run fails if a tag has no snapshot or a Kopia path is missing. It then does not prune.
+
+The script checks free space before each tag and each Kopia path. One large item can
+still fill the disk. Before the first copy, compare the disk size with the data:
+
+```bash
+sudo du -sh /home /srv/docker /var/lib/docker/volumes /var/backups/ad /archive/misnow1/kopia
+```
+
+#### Locks
+
+An interrupted `restic copy` can leave a lock in the production repository. That lock
+stops the nightly prune. The script removes stale locks when it starts and when
+systemd stops it. After a power failure, remove the lock by hand:
+
+```bash
+sudo RESTIC_PASSWORD_FILE=/root/.restic-password restic -r /archive/restic/prod-backup unlock
+```
+
+#### Password
+
+The bundle uses the production repository password. `restic` encrypts the repository,
+and the password is not on the disk. LUKS is optional.
+
+Keep the password in 1Password. The copy on kif is lost if kif is lost.
+
+#### First copy
+
+1. Converge `backup.yml` with `backup_offsite_bundle_enabled: true`.
+2. Find the disk with `lsblk`. Format a new disk, for example with `mkfs.ext4`.
+3. Mount the disk at `/mnt/restic-offsite-bundle`.
+4. Start the copy in the morning:
+
+   ```bash
+   sudo systemctl start --no-block ansible-backup-offsite-bundle
+   journalctl -u ansible-backup-offsite-bundle -f
+   ```
+
+The first copy is hundreds of GB. It holds the same lock as the nightly job. If it
+still runs at 02:30, the nightly job fails and sends **no mail**.
+
+#### After the copy
+
+1. Check the repository:
+
+   ```bash
+   sudo restic -r /mnt/restic-offsite-bundle/restic snapshots
+   sudo restic -r /mnt/restic-offsite-bundle/restic check
+   ```
+
+2. Do a restore drill. Get the password from 1Password, not from kif.
+3. Compare the sha256 of the restored file with the source file.
+4. Record the date and the result here.
+5. Unmount the disk and move it to another site.
+
+Keep `backup_offsite_bundle_timer_enabled` set to `false` until you have the disk. The
+timer starts the script each Sunday at noon.
+
+### `/media/projects` offline archive (issue #54)
+
+Issue #54 covers finished video trees on two rotated 8 TB disks. This job does not copy them.
 
 ## Nightly window (America/New_York)
 
