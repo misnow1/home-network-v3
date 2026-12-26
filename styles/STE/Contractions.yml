@@ -1,0 +1,11 @@
+---
+extends: existence
+message: "Do not use the contraction '%s'."
+level: error
+ignorecase: true
+tokens:
+  - "[a-z]+n['’]t"
+  - "[a-z]+['’](?:re|ve|ll)"
+  - "I['’]m"
+  - "(?:it|that|there|here|what|who|where|how|let|he|she)['’]s"
+  - "(?:I|you|we|they|it|he|she)['’]d"

@@ -1,0 +1,12 @@
+---
+extends: substitution
+message: "Use '%s' instead of '%s'. See GLOSSARY.md."
+level: error
+ignorecase: true
+swap:
+  'docker[- ]edge(?: VLAN)?': proxy backend network
+  'edge VLAN': proxy backend network
+  'jump[- ]?box(?:es)?': bastion
+  'jump[- ]hosts?': bastion
+  'KVM hosts?': hypervisor
+  're-?imag(?:e|es|ed|ing)': repave

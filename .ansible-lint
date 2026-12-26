@@ -6,6 +6,7 @@ exclude_paths:
   - .venv/
   - .lab/
   - molecule/
+  - tests/fixtures/
 
 warn_list:
   - yaml[line-length]

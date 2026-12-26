@@ -1,0 +1,7 @@
+---
+extends: occurrence
+message: "Use 25 words at most in a sentence."
+level: error
+scope: sentence
+max: 25
+token: '\S+'

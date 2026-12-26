@@ -15,6 +15,7 @@ main() {
   require_cmd ansible-lint
   require_cmd ansible-playbook
   require_cmd shellcheck
+  require_cmd vale
 
   ensure_vault_password_file "${ROOT}" >/dev/null
 
@@ -24,6 +25,14 @@ main() {
 
   log_info "Tier 1 — yamllint"
   (cd "${ROOT}" && yamllint .)
+
+  log_info "Tier 1 — prose lint"
+  "${ROOT}/scripts/test-prose-lint.sh"
+  "${ROOT}/scripts/lint-prose.sh"
+
+  log_info "Tier 1 — inline-code check"
+  "${ROOT}/scripts/test-check-inline-code.sh"
+  "${ROOT}/scripts/check-inline-code.py"
 
   log_info "Tier 1 — ansible-lint"
   (cd "${ROOT}" && ansible-lint)

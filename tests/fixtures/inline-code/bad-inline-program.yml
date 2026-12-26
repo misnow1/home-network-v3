@@ -1,0 +1,13 @@
+---
+- name: Command line
+  ansible.builtin.command: python3 -c 'print(1)'
+- name: Argument list
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - print(1)
+- name: Folded command
+  ansible.builtin.command: >-
+    python3
+    -c 'print(1)'
