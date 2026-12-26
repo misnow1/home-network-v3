@@ -113,3 +113,46 @@
       args:
         executable: /bin/bash
       changed_when: false
+
+    - name: Paperless | read the role defaults and the backup example
+      ansible.builtin.set_fact:
+        paperless_defaults: "{{ lookup('ansible.builtin.file', role_dir ~ '/defaults/main.yml') | from_yaml }}"
+        paperless_compose: "{{ lookup('ansible.builtin.file', role_dir ~ '/templates/docker-compose.yml.j2') }}"
+        paperless_volume_tasks: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/volumes.yml') }}"
+        paperless_backup_example: >-
+          {{ lookup('ansible.builtin.file',
+             repo_root ~ '/inventories/production/host_vars/kif.home.2123studios.com/vars.yml.example') }}
+
+    - name: Paperless | assert every image is pinned to a version
+      ansible.builtin.assert:
+        that: paperless_defaults[item] is search(':v?\d+\.\d+\.\d+(-alpine)?$')
+      loop:
+        - paperless_image
+        - paperless_gpt_image
+        - paperless_broker_image
+        - paperless_db_image
+        - paperless_webdav_image
+
+    - name: Paperless | assert the database and cache run as the account without capabilities
+      ansible.builtin.assert:
+        that:
+          - >-
+            paperless_compose | regex_findall('user: "\{\{ paperless_container_uid \}\}:\{\{ paperless_container_gid \}\}"')
+            | length == 2
+          - paperless_compose | regex_findall('cap_drop:\s+- ALL') | length == 2
+          - paperless_compose | regex_findall('- no-new-privileges:true') | length == 2
+          - paperless_compose is not search('cap_add')
+          - paperless_compose | regex_findall('nocopy:\s+true') | length == 2
+          - paperless_compose is search('internal:\s+true')
+          - paperless_compose is search('valkey-cli ping')
+
+    - name: Paperless | assert the volume directories are closed
+      ansible.builtin.assert:
+        that: >-
+          paperless_volume_tasks | regex_findall('mode: "(\\d+)"') == ['0700']
+
+    - name: Paperless | assert the backup example still names the volumes
+      ansible.builtin.assert:
+        that: >-
+          paperless_backup_example is search('- name: paperless_' ~ item ~ '\n')
+      loop: [dbdata, redisdata]

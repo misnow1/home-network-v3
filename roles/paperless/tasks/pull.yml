@@ -1,0 +1,11 @@
+---
+- name: Paperless | Look for the image
+  ansible.builtin.command:
+    argv: [docker, image, ls, --quiet, "{{ paperless_pull_image }}"]
+  register: paperless_image_found
+  changed_when: false
+
+- name: Paperless | Pull the image # noqa: no-changed-when
+  ansible.builtin.command:
+    argv: [docker, pull, --quiet, "{{ paperless_pull_image }}"]
+  when: paperless_image_found.stdout | length == 0

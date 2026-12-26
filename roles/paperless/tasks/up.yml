@@ -1,0 +1,21 @@
+---
+# A handler does not run again after an interrupted converge. This task starts what is missing.
+- name: Paperless | List the services
+  ansible.builtin.command:
+    argv: [docker, compose, config, --services]
+    chdir: "{{ paperless_install_root }}"
+  register: paperless_services
+  changed_when: false
+
+- name: Paperless | Find the running services after the converge
+  ansible.builtin.command:
+    argv: [docker, compose, ps, --status, running, --services]
+    chdir: "{{ paperless_install_root }}"
+  register: paperless_running_now
+  changed_when: false
+
+- name: Paperless | Start the stack # noqa: no-changed-when
+  ansible.builtin.command:
+    argv: [docker, compose, up, --detach, --wait, --remove-orphans]
+    chdir: "{{ paperless_install_root }}"
+  when: paperless_services.stdout_lines | difference(paperless_running_now.stdout_lines) | length > 0

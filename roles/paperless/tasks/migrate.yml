@@ -1,0 +1,73 @@
+---
+# Prepare the database and cache volumes for a move to the Paperless account.
+# It does nothing when both volumes already have the correct owner. See docs/paperless-runbook.md.
+- name: Paperless | Pull the pinned images before anything stops
+  ansible.builtin.include_tasks: pull.yml
+  loop:
+    - "{{ paperless_image }}"
+    - "{{ paperless_gpt_image }}"
+    - "{{ paperless_broker_image }}"
+    - "{{ paperless_db_image }}"
+    - "{{ paperless_webdav_image }}"
+  loop_control:
+    loop_var: paperless_pull_image
+  when: not ansible_check_mode
+
+- name: Paperless | Find the database and cache volumes
+  ansible.builtin.command:
+    argv: [docker, volume, ls, --quiet, --filter, "label=com.docker.compose.project={{ paperless_compose_project }}"]
+  register: paperless_volume_list
+  changed_when: false
+  check_mode: false
+
+- name: Paperless | List the existing volumes
+  ansible.builtin.set_fact:
+    paperless_volumes: >-
+      {{ [paperless_compose_project ~ '_dbdata', paperless_compose_project ~ '_redisdata']
+         | intersect(paperless_volume_list.stdout_lines) }}
+
+- name: Paperless | Find files with another owner
+  ansible.builtin.command:
+    argv:
+      - find
+      - "{{ paperless_volume_root }}/{{ item }}/_data"
+      - "("
+      - "!"
+      - -uid
+      - "{{ paperless_container_uid }}"
+      - -o
+      - "!"
+      - -gid
+      - "{{ paperless_container_gid }}"
+      - ")"
+      - -print
+      - -quit
+  loop: "{{ paperless_volumes }}"
+  register: paperless_foreign
+  changed_when: false
+  check_mode: false
+
+- name: Paperless | Look for a cache dump
+  ansible.builtin.stat:
+    path: "{{ paperless_volume_root }}/{{ paperless_compose_project }}_redisdata/_data/dump.rdb"
+  register: paperless_dump
+
+- name: Paperless | Decide what the migration must do
+  ansible.builtin.set_fact:
+    paperless_reown: "{{ paperless_foreign.results | map(attribute='stdout') | select | list | length > 0 }}"
+    # A dump with another owner comes from the old Redis. Valkey cannot read it.
+    paperless_old_dump: "{{ paperless_dump.stat.exists and paperless_dump.stat.uid != paperless_container_uid | int }}"
+
+- name: Paperless | Report the migration
+  ansible.builtin.debug:
+    msg: >-
+      Migration: the stack stops, and the database and cache volumes change owner to
+      {{ paperless_container_uid }}:{{ paperless_container_gid }}.
+      {{ 'The task queue is drained and the Redis dump is deleted.' if paperless_old_dump else '' }}
+  when: paperless_reown or paperless_old_dump
+
+- name: Paperless | Stop the old stack
+  ansible.builtin.include_tasks: stop.yml
+  when:
+    - paperless_reown or paperless_old_dump
+    - not ansible_check_mode

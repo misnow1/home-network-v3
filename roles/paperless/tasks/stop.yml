@@ -1,0 +1,45 @@
+---
+- name: Paperless | Look for a running backup
+  ansible.builtin.command:
+    argv: [systemctl, is-active, ansible-backup.service]
+  register: paperless_backup_state
+  changed_when: false
+  failed_when: paperless_backup_state.stdout in ['active', 'activating']
+
+- name: Paperless | Find the running services
+  ansible.builtin.command:
+    argv: [docker, compose, ps, --status, running, --services]
+    chdir: "{{ paperless_install_root }}"
+  register: paperless_running
+  changed_when: false
+
+- name: Paperless | Require a running stack to drain the queue
+  ansible.builtin.assert:
+    that: >-
+      (['broker', 'webserver'] | difference(paperless_running.stdout_lines) | length == 0)
+      or (paperless_discard_cache | bool)
+    fail_msg: >-
+      The cache holds a Redis dump, and the stack does not run, so queued tasks cannot be drained.
+      Start the old stack and run the converge again. If you accept the loss of queued tasks,
+      add -e paperless_discard_cache=true. See docs/paperless-runbook.md.
+  when: paperless_old_dump
+
+- name: Paperless | Drain the task queue # noqa: no-changed-when
+  ansible.builtin.script:
+    cmd: paperless-drain.sh {{ paperless_install_root | quote }}
+    executable: /bin/bash
+  when:
+    - paperless_old_dump
+    - "'broker' in paperless_running.stdout_lines"
+    - "'webserver' in paperless_running.stdout_lines"
+
+- name: Paperless | Stop the stack # noqa: no-changed-when
+  ansible.builtin.command:
+    argv: [docker, compose, stop, --timeout, "60"]
+    chdir: "{{ paperless_install_root }}"
+
+- name: Paperless | Delete the Redis dump
+  ansible.builtin.file:
+    path: "{{ paperless_volume_root }}/{{ paperless_compose_project }}_redisdata/_data/dump.rdb"
+    state: absent
+  when: paperless_old_dump

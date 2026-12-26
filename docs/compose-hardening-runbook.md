@@ -28,6 +28,11 @@ ansible-playbook -i inventories/lab tests/integration/test_compose_hardening.yml
 The `hypervisor` integration slice runs the check two times. First, the check passes on a host without stacks.
 Then the slice starts a bad probe stack, and the check must report every rule.
 
+The `paperless` slice runs the check against the Paperless stack.
+It lists the violations that other issues still have to fix, in
+[compose_hardening_paperless_lab.yml](../tests/integration/vars/compose_hardening_paperless_lab.yml).
+The check fails for any other violation. It also fails when a listed violation is gone, so remove it then.
+
 ## Read the report
 
 | Line | Meaning |

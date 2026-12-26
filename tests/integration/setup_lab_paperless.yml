@@ -1,0 +1,134 @@
+---
+# Prepare the lab host for the Paperless slice. Lab only.
+# By default it starts the old stack and stores one document, so that the converge has data to move.
+#   -e paperless_lab_phase=stop    stop the stack
+#   -e paperless_lab_phase=start   start the stack
+#   -e paperless_lab_phase=down    remove the containers and keep the volumes
+#   -e paperless_lab_phase=reset   remove the containers and the volumes
+
+- name: Lab — prepare the Paperless slice
+  hosts: paperless
+  become: true
+  vars:
+    paperless_lab_phase: old
+    lab_compose_dir: "{{ paperless_install_root }}"
+  pre_tasks:
+    - name: Refuse any inventory but the lab
+      ansible.builtin.assert:
+        that: inventory_dir is search('/lab')
+
+  tasks:
+    - name: Change the state of the stack
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose'] + lab_compose_actions[paperless_lab_phase] }}"
+        chdir: "{{ lab_compose_dir }}"
+      vars:
+        lab_compose_actions:
+          stop: [stop]
+          start: [start]
+          down: [down]
+          reset: [down, --volumes]
+      changed_when: true
+      when: paperless_lab_phase != 'old'
+
+    - name: Prepare the old stack
+      when: paperless_lab_phase == 'old'
+      block:
+        - name: Install Docker
+          ansible.builtin.include_role:
+            name: docker_engine
+
+        - name: Install the ACL and certificate tools
+          ansible.builtin.apt:
+            name: [acl, openssl]
+            update_cache: true
+
+        - name: Create the Paperless group
+          ansible.builtin.group:
+            name: "{{ paperless_consume_group }}"
+            gid: "{{ paperless_container_gid }}"
+
+        - name: Create the accounts
+          ansible.builtin.user:
+            name: "{{ item.name }}"
+            uid: "{{ item.uid }}"
+            groups: "{{ paperless_consume_group }}"
+            create_home: false
+          loop:
+            - {name: paperless, uid: "{{ paperless_container_uid }}"}
+            - {name: labuser, uid: 10020}
+
+        - name: Create the Paperless directories
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            state: directory
+            owner: "{{ paperless_container_uid }}"
+            group: "{{ paperless_container_gid }}"
+            mode: "{{ item.mode }}"
+          loop:
+            - {path: /home/paperless, mode: "0750"}
+            - {path: "{{ paperless_consume_root }}", mode: "2775"}
+            - {path: "{{ paperless_consume_root }}/labuser", mode: "2770"}
+            - {path: /home/paperless/consume-staging, mode: "0700"}
+            - {path: /home/paperless/export, mode: "0700"}
+            - {path: /home/paperless/scripts, mode: "0700"}
+            - {path: /home/paperless/gpt, mode: "0700"}
+            - {path: /home/paperless/gpt/hocr, mode: "0700"}
+            - {path: /home/paperless/gpt/pdf, mode: "0700"}
+
+        - name: Install a pre-consume script that does nothing
+          ansible.builtin.copy:
+            dest: /home/paperless/scripts/removepassword.py
+            content: "#!/bin/sh\nexit 0\n"
+            owner: "{{ paperless_container_uid }}"
+            group: "{{ paperless_container_gid }}"
+            mode: "0700"
+
+        - name: Create the certificate directories
+          ansible.builtin.file:
+            path: "{{ paperless_webdav_cert_dir }}/{{ item }}/{{ paperless_webdav_cert_name }}"
+            state: directory
+            mode: "0755"
+          loop: [live, archive]
+
+        - name: Create a self-signed certificate
+          ansible.builtin.command:
+            argv:
+              - openssl
+              - req
+              - -x509
+              - -newkey
+              - rsa:2048
+              - -nodes
+              - -days
+              - "2"
+              - -subj
+              - "/CN={{ paperless_webdav_cert_name }}"
+              - -keyout
+              - "{{ paperless_webdav_cert_dir }}/live/{{ paperless_webdav_cert_name }}/privkey.pem"
+              - -out
+              - "{{ paperless_webdav_cert_dir }}/live/{{ paperless_webdav_cert_name }}/fullchain.pem"
+            creates: "{{ paperless_webdav_cert_dir }}/live/{{ paperless_webdav_cert_name }}/fullchain.pem"
+
+        - name: Create the stack directory
+          ansible.builtin.file:
+            path: "{{ lab_compose_dir }}"
+            state: directory
+            mode: "0755"
+
+        - name: Write the old compose file
+          ansible.builtin.template:
+            src: files/paperless_old_compose.yml.j2
+            dest: "{{ lab_compose_dir }}/docker-compose.yml"
+            mode: "0600"
+
+        - name: Start the old stack
+          ansible.builtin.command:
+            argv: [docker, compose, --project-name, "{{ paperless_compose_project }}", up, --detach, --wait]
+            chdir: "{{ lab_compose_dir }}"
+          changed_when: true
+
+        - name: Store one document in the old stack
+          ansible.builtin.include_tasks: tasks/paperless_lab_document.yml
+          vars:
+            lab_document_title: before-migration

@@ -12,16 +12,73 @@ See also: [fileserver-runbook.md](fileserver-runbook.md), [certbot-runbook.md](c
 
 | Piece | Detail |
 |---|---|
-| Stack | Compose project `paperless` — webserver, MariaDB, Redis, paperless-gpt, `webdav` |
+| Stack | Compose project `paperless` — webserver, MariaDB, Valkey, paperless-gpt, `webdav` |
 | Volumes | `paperless_{data,media,trash,dbdata,redisdata}` (names preserved; already in backup vars) |
 | Consume | `/home/paperless/consume/<user>/` → owner `<user>`; root → `paperless_default_owner` |
-| Isolation | Dir `<user>:g-paperless` `2700` + ACL for container UID 1001; WebDAV `Require ldap-user` per path |
+| Isolation | Dir `<user>:g-paperless` `2700` + ACL for the container uid (10003 on kif); WebDAV `Require ldap-user` per path |
 | WebDAV | Apache httpd + mod_dav, LDAPS bind as the user (`ldap.home`), TLS cert for `scan.home` |
 | Reachability | UFW on `br0`: 443 from LAN + SD-WAN CIDRs only; 8080 (paperless-gpt) LAN only; 8000 stays on VLAN 4 for proxy01 |
 
 WebDAV requires **both** AD membership in `g-paperless` and an entry in `paperless_users`.
 Apache binds as `svc-webdav-ldap` (read-only AD account created by `samba_dc_ldap_readers`,
 password `vault_svc_webdav_ldap_password`) to look up users and group membership.
+
+## Accounts and networks
+
+The database and cache run as the Paperless account, with no capabilities
+([ADR 005](adr/005-stack-account.md)). Their volume directories are 0700.
+They join only the internal `backend` network. The web server joins `backend` and the default network.
+The other services cannot reach the database or the cache.
+
+## Image versions
+
+Each image has a version in `roles/paperless/defaults/main.yml`. No automatic update changes these versions.
+To upgrade, change the version, preview the converge and apply it.
+Do not change the major version of MariaDB without its own procedure (issue #97).
+
+## Migration to the Paperless account
+
+The first converge after issue #96 moves the data. It does these steps by itself:
+
+1. It pulls the new images.
+2. It stops the consumer, the scheduler and the web server. It waits for the task queue to empty.
+3. It stops the stack and deletes the Redis dump. Valkey cannot read it.
+4. It changes the owner of the database and cache volumes, and starts the stack.
+
+Paperless is down during these steps. A long task can make the wait take 35 minutes or more.
+Do not run it between 02:00 and 04:00, because the backup stops the same containers.
+The play refuses to stop the stack while the backup runs.
+If the drain fails, the services start again and no data changes.
+
+Do these steps:
+
+1. Dump the database, as in step 1 of [Rotate the database passwords](#rotate-the-database-passwords).
+2. Confirm that the last backup succeeded.
+3. paperless-gpt keeps its settings inside the container, so a new container loses them. Copy them if you need them:
+   ```bash
+   docker cp paperless-paperless-gpt-1:/app/config ~/paperless-gpt-config
+   docker cp paperless-paperless-gpt-1:/app/db ~/paperless-gpt-db
+   ```
+4. Preview the converge, then apply it.
+5. Run the [Hardening check](compose-hardening-runbook.md) and scan one document.
+
+If the play says that the cache holds a Redis dump and the stack does not run, start the old stack.
+If you cannot, or if you restored an old backup of `paperless_redisdata`, add `-e paperless_discard_cache=true`.
+You lose the tasks that wait in that dump. You lose no documents.
+
+### Roll back
+
+1. Drain the queue: wait until Paperless shows no running task.
+2. Remove the containers and networks. Never add `-v`, because it deletes the volumes.
+   ```bash
+   cd /srv/docker/paperless && sudo docker compose down
+   ```
+3. Delete the Valkey dump and give both volumes back to uid 999:
+   ```bash
+   sudo rm -f /var/lib/docker/volumes/paperless_redisdata/_data/dump.rdb
+   sudo chown -R 999:999 /var/lib/docker/volumes/paperless_{dbdata,redisdata}/_data
+   ```
+4. Converge the commit before this change.
 
 ## Prerequisites (manual)
 

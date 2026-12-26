@@ -1,0 +1,144 @@
+---
+# What a converged Paperless host does. Lab only: it recreates the cache container.
+
+- name: Paperless converge assertions
+  hosts: paperless
+  become: true
+  gather_facts: false
+  vars:
+    paperless_lab_old_data: true
+    volumes:
+      - /var/lib/docker/volumes/paperless_dbdata/_data
+      - /var/lib/docker/volumes/paperless_redisdata/_data
+  tasks:
+    - name: Refuse any inventory but the lab
+      ansible.builtin.assert:
+        that: inventory_dir is search('/lab')
+
+    - name: Find the document that the old stack stored
+      ansible.builtin.include_tasks: tasks/paperless_lab_document.yml
+      vars:
+        lab_document_title: before-migration
+      when: paperless_lab_old_data | bool
+
+    - name: Store a new document
+      ansible.builtin.include_tasks: tasks/paperless_lab_document.yml
+      vars:
+        lab_document_title: after-converge
+      when: paperless_lab_old_data | bool
+
+    - name: Read the database and cache processes
+      ansible.builtin.command:
+        argv: [docker, top, "paperless-{{ item }}-1", -eo, "pid,uid,gid,comm"]
+      loop: [db, broker]
+      register: lab_top
+      changed_when: false
+
+    - name: Require the Paperless account
+      ansible.builtin.assert:
+        that:
+          - item.stdout_lines | length > 1
+          - >-
+            item.stdout_lines[1:] | map('regex_search', '^\s*\d+\s+10003\s+10003\s') | select | list | length
+            == item.stdout_lines[1:] | length
+      loop: "{{ lab_top.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Read the capabilities of each process
+      ansible.builtin.slurp:
+        src: "/proc/{{ item.stdout_lines[1].split()[0] }}/status"
+      loop: "{{ lab_top.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      register: lab_status
+
+    - name: Require no effective capability
+      ansible.builtin.assert:
+        that: (item.content | b64decode) is search('CapEff:\s*0000000000000000')
+      loop: "{{ lab_status.results }}"
+      loop_control:
+        label: "{{ item.item.item }}"
+
+    - name: Require a healthy cache
+      ansible.builtin.command:
+        argv: [docker, inspect, paperless-broker-1, --format, "{% raw %}{{.State.Health.Status}}{% endraw %}"]
+      register: lab_health
+      changed_when: false
+      failed_when: lab_health.stdout != 'healthy'
+
+    - name: Recreate the cache on an empty volume
+      ansible.builtin.file:
+        path: /var/lib/docker/volumes/paperless_redisdata/_data/dump.rdb
+        state: absent
+
+    - name: Recreate the cache container
+      ansible.builtin.command:
+        argv: [docker, compose, up, --detach, --wait, --force-recreate, broker]
+        chdir: "{{ paperless_install_root }}"
+      changed_when: true
+
+    - name: Read the volume directories
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ volumes }}"
+      register: lab_volumes
+
+    - name: Require closed volume directories
+      ansible.builtin.assert:
+        that:
+          - item.stat.mode == '0700'
+          - item.stat.uid == 10003
+          - item.stat.gid == 10003
+      loop: "{{ lab_volumes.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Try to list the volumes as a member of the Paperless group
+      ansible.builtin.command:
+        argv: [runuser, -u, labuser, --, ls, "{{ item }}"]
+      loop: "{{ volumes }}"
+      register: lab_member
+      changed_when: false
+      failed_when: lab_member.rc == 0
+
+    - name: Read the addresses of the database and the cache
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - "paperless-{{ item.name }}-1"
+          - --format
+          - "{% raw %}{{(index .NetworkSettings.Networks \"paperless_backend\").IPAddress}}{% endraw %}"
+      loop:
+        - {name: db, port: 3306}
+        - {name: broker, port: 6379}
+      register: lab_addresses
+      changed_when: false
+
+    - name: Require that the web server reaches them and the scan endpoint does not
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - exec
+          - -T
+          - "{{ item.1 }}"
+          - timeout
+          - "5"
+          - bash
+          - -c
+          - "exec 3<>/dev/tcp/{{ item.0.stdout }}/{{ item.0.item.port }}"
+        chdir: "{{ paperless_install_root }}"
+      loop: "{{ lab_addresses.results | product(['webserver', 'webdav']) | list }}"
+      loop_control:
+        label: "{{ item.1 }} to {{ item.0.item.name }}"
+      register: lab_reach
+      changed_when: false
+      failed_when: (lab_reach.rc == 0) != (item.1 == 'webserver')
+
+    - name: Require that the web server still has a route out
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, webserver, getent, hosts, github.com]
+        chdir: "{{ paperless_install_root }}"
+      changed_when: false

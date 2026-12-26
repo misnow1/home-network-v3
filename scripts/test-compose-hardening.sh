@@ -98,6 +98,20 @@ main() {
   [[ "${status}" -eq 1 ]] || die "a rule that did not fail: exit ${status}: ${output}"
   check good --expect-rules no-such-rule
   [[ "${status}" -eq 2 ]] || die "unknown rule: exit ${status}: ${output}"
+  check bad-process-id-uid
+  local found
+  found="$(sed -n 's/^FAIL //p' <<<"${output}" | jq --raw-input . | jq --slurp --compact-output .)"
+  check bad-process-id-uid --expect-violations "${found}"
+  [[ "${status}" -eq 0 ]] || die "expected violations: exit ${status}: ${output}"
+  check good --expect-violations "${found}"
+  [[ "${status}" -eq 1 ]] || die "a violation that is gone: exit ${status}: ${output}"
+  expect_line "ERROR expected but not reported:"
+  check many --expect-violations "${found}"
+  [[ "${status}" -eq 1 ]] || die "another violation: exit ${status}: ${output}"
+  expect_line "ERROR not expected:"
+  check good --expect-violations 'not-json'
+  [[ "${status}" -eq 2 ]] || die "bad expected violations: exit ${status}: ${output}"
+
   status=0
   python3 "${ROOT}/tests/integration/files/compose_hardening_check.py" \
     --policy "${FIXTURES}/policy.yml" </dev/null >/dev/null || status=$?

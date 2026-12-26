@@ -235,7 +235,7 @@ backup_docker_volumes:
     notes: Paperless MariaDB
   - name: paperless_redisdata
     backup_class: crash_consistent
-    notes: Paperless Redis
+    notes: Paperless Valkey (cache and task queue)
   - name: paperless_data
     backup_class: crash_consistent
     notes: Paperless application data
