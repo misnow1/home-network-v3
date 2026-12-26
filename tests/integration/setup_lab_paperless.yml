@@ -17,6 +17,11 @@
       ansible.builtin.assert:
         that: inventory_dir is search('/lab')
 
+  # Skipped, and listed only so that the play can read the defaults of the role.
+  roles:
+    - role: paperless
+      when: false
+
   tasks:
     - name: Change the state of the stack
       ansible.builtin.command:

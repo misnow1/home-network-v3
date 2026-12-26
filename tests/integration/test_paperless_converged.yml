@@ -10,6 +10,10 @@
     volumes:
       - /var/lib/docker/volumes/paperless_dbdata/_data
       - /var/lib/docker/volumes/paperless_redisdata/_data
+  # Skipped, and listed only so that the play can read the defaults of the role.
+  roles:
+    - role: paperless
+      when: false
   tasks:
     - name: Refuse any inventory but the lab
       ansible.builtin.assert:
