@@ -11,23 +11,10 @@
    "cap_add": [],
    "network_mode": "app_default",
    "publish_all": false,
-   "ports": [
-    {
-     "container_port": "8000/tcp",
-     "host_ip": "192.168.7.152"
-    }
-   ],
+   "ports": [{"container_port": "8000/tcp", "host_ip": "192.168.7.152"}],
    "mounts": [
-    {
-     "type": "bind",
-     "source": "/srv/docker/app/config",
-     "real_source": "/srv/docker/app/config"
-    },
-    {
-     "type": "bind",
-     "source": "/data/library/films",
-     "real_source": "/data/library/films"
-    },
+    {"type": "bind", "source": "/srv/docker/app/config", "real_source": "/srv/docker/app/config"},
+    {"type": "bind", "source": "/data/library/films", "real_source": "/data/library/films"},
     {
      "type": "volume",
      "source": "/var/lib/docker/volumes/app_data/_data",
@@ -40,85 +27,36 @@
      "pid": 10,
      "ppid": 1,
      "name": "s6-svscan",
-     "uid": [
-      0,
-      0,
-      0,
-      0
-     ],
-     "gid": [
-      0,
-      0,
-      0,
-      0
-     ],
-     "groups": [
-      0
-     ],
+     "uid": [0, 0, 0, 0],
+     "gid": [0, 0, 0, 0],
+     "groups": [0],
      "args": "/package/s6-svscan"
     },
     {
      "pid": 11,
      "ppid": 10,
      "name": "bash",
-     "uid": [
-      0,
-      0,
-      0,
-      0
-     ],
-     "gid": [
-      0,
-      0,
-      0,
-      0
-     ],
-     "groups": [
-      0
-     ],
+     "uid": [0, 0, 0, 0],
+     "gid": [0, 0, 0, 0],
+     "groups": [0],
      "args": "bash ./run svc-cron"
     },
     {
      "pid": 12,
      "ppid": 11,
      "name": "sleep",
-     "uid": [
-      0,
-      0,
-      0,
-      0
-     ],
-     "gid": [
-      0,
-      0,
-      0,
-      0
-     ],
-     "groups": [
-      0
-     ],
+     "uid": [0, 0, 0, 0],
+     "gid": [0, 0, 0, 0],
+     "groups": [0],
      "args": "sleep infinity"
     },
     {
      "pid": 13,
      "ppid": 10,
      "name": "python3",
-     "uid": [
-      2000,
-      2000,
-      2000,
-      2000
-     ],
-     "gid": [
-      2000,
-      2000,
-      2000,
-      2000
-     ],
-     "groups": [
-      100,
-      2000
-     ]
+     "uid": [2000, 2000, 2000, 2000],
+     "gid": [2000, 2000, 2000, 2000],
+     "groups": [100, 2000]
     }
    ]
   },
@@ -135,31 +73,15 @@
    "publish_all": false,
    "ports": [],
    "mounts": [],
-   "healthcheck": [
-    "CMD",
-    "valkey-cli",
-    "ping"
-   ],
+   "healthcheck": ["CMD", "valkey-cli", "ping"],
    "processes": [
     {
      "pid": 20,
      "ppid": 1,
      "name": "valkey-server",
-     "uid": [
-      2000,
-      2000,
-      2000,
-      2000
-     ],
-     "gid": [
-      2000,
-      2000,
-      2000,
-      2000
-     ],
-     "groups": [
-      2000
-     ]
+     "uid": [2000, 2000, 2000, 2000],
+     "gid": [2000, 2000, 2000, 2000],
+     "groups": [2000]
     }
    ]
   },
@@ -182,21 +104,9 @@
      "pid": 30,
      "ppid": 1,
      "name": "mariadbd",
-     "uid": [
-      2000,
-      2000,
-      2000,
-      2000
-     ],
-     "gid": [
-      2000,
-      2000,
-      2000,
-      2000
-     ],
-     "groups": [
-      2000
-     ]
+     "uid": [2000, 2000, 2000, 2000],
+     "gid": [2000, 2000, 2000, 2000],
+     "groups": [2000]
     }
    ]
   },
@@ -219,42 +129,18 @@
      "pid": 40,
      "ppid": 1,
      "name": "httpd",
-     "uid": [
-      0,
-      0,
-      0,
-      0
-     ],
-     "gid": [
-      0,
-      0,
-      0,
-      0
-     ],
-     "groups": [
-      0
-     ],
+     "uid": [0, 0, 0, 0],
+     "gid": [0, 0, 0, 0],
+     "groups": [0],
      "args": "httpd -DFOREGROUND"
     },
     {
      "pid": 41,
      "ppid": 40,
      "name": "httpd",
-     "uid": [
-      3000,
-      3000,
-      3000,
-      3000
-     ],
-     "gid": [
-      3000,
-      3000,
-      3000,
-      3000
-     ],
-     "groups": [
-      3000
-     ]
+     "uid": [3000, 3000, 3000, 3000],
+     "gid": [3000, 3000, 3000, 3000],
+     "groups": [3000]
     }
    ]
   },
@@ -277,21 +163,9 @@
      "pid": 50,
      "ppid": 1,
      "name": "python",
-     "uid": [
-      3000,
-      3000,
-      3000,
-      3000
-     ],
-     "gid": [
-      3000,
-      3000,
-      3000,
-      3000
-     ],
-     "groups": [
-      3000
-     ]
+     "uid": [3000, 3000, 3000, 3000],
+     "gid": [3000, 3000, 3000, 3000],
+     "groups": [3000]
     }
    ]
   },
@@ -308,82 +182,31 @@
    "publish_all": false,
    "ports": [],
    "mounts": [],
-   "healthcheck": [
-    "CMD",
-    "valkey-cli",
-    "ping"
-   ],
+   "healthcheck": ["CMD", "valkey-cli", "ping"],
    "processes": [
     {
      "pid": 60,
      "ppid": 1,
      "name": "valkey-server",
-     "uid": [
-      3000,
-      3000,
-      3000,
-      3000
-     ],
-     "gid": [
-      3000,
-      3000,
-      3000,
-      3000
-     ],
-     "groups": [
-      3000
-     ]
+     "uid": [3000, 3000, 3000, 3000],
+     "gid": [3000, 3000, 3000, 3000],
+     "groups": [3000]
     }
    ]
   }
  ],
- "networks": [
-  {
-   "name": "bridge",
-   "project": null
-  },
-  {
-   "name": "app_default",
-   "project": "app"
-  }
- ],
- "directories": [
-  "app",
-  "media"
- ],
+ "networks": [{"name": "bridge", "project": null}, {"name": "app_default", "project": "app"}],
+ "directories": ["app", "media"],
  "paths": {
-  "/srv/docker/app/config": {
-   "mode": 1472,
-   "world_writable": 0
-  },
-  "/srv/docker/app/absent-is-reported": {
-   "mode": 448,
-   "world_writable": 0
-  }
+  "/srv/docker/app/config": {"mode": 1472, "world_writable": 0},
+  "/srv/docker/app/absent-is-reported": {"mode": 448, "world_writable": 0}
  },
  "environment_files": {
   "app": [
-   {
-    "path": "/srv/docker/app/.env",
-    "mode": 384,
-    "reachable": true
-   },
-   {
-    "path": "/srv/docker/app/closed.env",
-    "mode": 420,
-    "reachable": false
-   }
+   {"path": "/srv/docker/app/.env", "mode": 384, "reachable": true},
+   {"path": "/srv/docker/app/closed.env", "mode": 420, "reachable": false}
   ],
   "media": []
  },
- "accounts": {
-  "svc-app": {
-   "uid": 2000,
-   "name_of_uid": "svc-app"
-  },
-  "svc-media": {
-   "uid": 3000,
-   "name_of_uid": "svc-media"
-  }
- }
+ "accounts": {"svc-app": {"uid": 2000, "name_of_uid": "svc-app"}, "svc-media": {"uid": 3000, "name_of_uid": "svc-media"}}
 }
