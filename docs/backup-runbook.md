@@ -63,7 +63,7 @@ Scheduling variables (defaults off in lab):
 | `backup_schedule_enabled` | `false` | Enable systemd timer |
 | `backup_schedule_on_calendar` | `daily` | systemd `OnCalendar` expression |
 | `backup_offsite_repository` | `""` | Second restic repo path |
-| `backup_offsite_copy_enabled` | `false` | Full-repo `restic copy` after backup (do not use on same array) |
+| `backup_offsite_copy_enabled` | `false` | Full-repo `restic copy` after backup (do not use on the same array) |
 | `backup_offsite_bundle_enabled` | `false` | Install the offsite bundle script (USB disk) |
 | `backup_offsite_bundle_timer_enabled` | `false` | Weekly run; keep off until you have the disk |
 | `backup_prune_enabled` | `true` | Apply retention after backup |
@@ -200,14 +200,33 @@ does not contain `/media/projects` (#54).
 | AD tarball | `restic copy --tag ad` |
 | Kopia (`/archive/<user>/kopia`) | `restic backup` with `--tag kopia` |
 
+Only the paths in `backup_offsite_bundle_kopia_paths` are copied. Add the Kopia path of each new user.
+
 The script stops, and sends mail to `root`, in these cases:
 
-- No disk is mounted at `/mnt/restic-live-bundle`.
+- No disk is mounted at `/mnt/restic-offsite-bundle`.
 - The disk is not a USB or removable disk.
 - The repository path is not below the mount path.
 - The disk stays too full after a prune.
 
 The run fails if a tag has no snapshot or a Kopia path is missing. It then does not prune.
+
+The script checks free space before each tag and each Kopia path. One large item can
+still fill the disk. Before the first copy, compare the disk size with the data:
+
+```bash
+sudo du -sh /home /srv/docker /var/lib/docker/volumes /var/backups/ad /archive/misnow1/kopia
+```
+
+#### Locks
+
+An interrupted `restic copy` can leave a lock in the production repository. That lock
+stops the nightly prune. The script removes stale locks when it starts and when
+systemd stops it. After a power failure, remove the lock by hand:
+
+```bash
+sudo RESTIC_PASSWORD_FILE=/root/.restic-password restic -r /archive/restic/prod-backup unlock
+```
 
 #### Password
 
@@ -220,7 +239,7 @@ Keep the password in 1Password. The copy on kif is lost if kif is lost.
 
 1. Converge `backup.yml` with `backup_offsite_bundle_enabled: true`.
 2. Find the disk with `lsblk`. Format a new disk, for example with `mkfs.ext4`.
-3. Mount the disk at `/mnt/restic-live-bundle`.
+3. Mount the disk at `/mnt/restic-offsite-bundle`.
 4. Start the copy in the morning:
 
    ```bash
@@ -236,8 +255,8 @@ still runs at 02:30, the nightly job fails and sends **no mail**.
 1. Check the repository:
 
    ```bash
-   sudo restic -r /mnt/restic-live-bundle/restic snapshots
-   sudo restic -r /mnt/restic-live-bundle/restic check
+   sudo restic -r /mnt/restic-offsite-bundle/restic snapshots
+   sudo restic -r /mnt/restic-offsite-bundle/restic check
    ```
 
 2. Do a restore drill. Get the password from 1Password, not from kif.

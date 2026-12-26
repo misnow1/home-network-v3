@@ -2,6 +2,21 @@
 # Records each call. STUB_EMPTY_TAG names a tag that has no snapshots.
 printf '%s\n' "$*" >> "${STUB_DIR}/restic.log"
 case " $* " in
+  *" cat config "*)
+    if [ "${STUB_CAT_FAILS:-false}" = "true" ]; then
+      echo "repository is already locked" >&2
+      exit 1
+    fi
+    ;;
+  *" copy "*)
+    if [ "${STUB_FILL_ON_COPY:-false}" = "true" ]; then
+      touch "${STUB_DIR}/disk-full"
+    fi
+    # Sends TERM to the script, as systemd does on a stop or a timeout.
+    if [ "${STUB_TERM_ON_COPY:-false}" = "true" ]; then
+      kill -TERM "$PPID"
+    fi
+    ;;
   *" snapshots "*)
     case " $* " in
       *" --tag ${STUB_EMPTY_TAG:-none} "*) echo '[]' ;;

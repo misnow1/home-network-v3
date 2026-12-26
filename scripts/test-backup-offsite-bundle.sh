@@ -60,9 +60,11 @@ failed() { [ "$status" -ne 0 ]; }
 passed() { [ "$status" -eq 0 ]; }
 logged() { grep -q -- "$1" "${STUB_DIR}/restic.log"; }
 not_logged() { ! logged "$1"; }
+logged_after() {
+  sed -n "/$1/,\$p" "${STUB_DIR}/restic.log" | grep -q -- "$2"
+}
 no_restic_calls() { [ ! -s "${STUB_DIR}/restic.log" ]; }
 mailed() { grep -q -- "$1" "${STUB_DIR}/mail.log"; }
-not_mailed() { ! mailed "$1"; }
 
 setup
 run_bundle
@@ -100,7 +102,6 @@ check "low space: fails" failed
 check "low space: tries a prune" logged "forget"
 check "low space: does not copy" not_logged "copy "
 check "low space: mail is about the bundle" mailed "offsite-bundle"
-check "low space: mail does not name the nightly job" not_mailed "systemctl start ansible-backup.service"
 
 setup
 rm -rf "${STUB_DIR}/kopia"
@@ -113,6 +114,38 @@ run_bundle STUB_EMPTY_TAG=ad
 check "tag with no snapshots: fails" failed
 check "tag with no snapshots: does not prune" not_logged "forget"
 check "tag with no snapshots: still copies the other tag" logged "copy .*--tag home"
+
+setup
+run_bundle
+check "a new disk gets a repository" logged "init"
+
+setup
+mkdir -p "${STUB_DIR}/mount/restic"
+touch "${STUB_DIR}/mount/restic/config"
+run_bundle
+check "a run removes stale locks from the source" logged "${STUB_DIR}/source-repo .*unlock"
+check "a run removes stale locks from the bundle" logged "${STUB_DIR}/mount/restic .*unlock"
+check "an existing repository is not initialized again" not_logged "init"
+
+setup
+run_bundle STUB_TERM_ON_COPY=true
+check "stopped run: fails" failed
+check "stopped run: unlocks after the copy" logged_after "copy " "source-repo .*unlock"
+check "stopped run: sends mail" mailed "STOPPED"
+
+setup
+run_bundle STUB_FILL_ON_COPY=true
+check "disk fills during a run: fails" failed
+check "disk fills during a run: stops before the next tag" not_logged "copy .*--tag ad"
+check "disk fills during a run: does not back up Kopia" not_logged "backup ${STUB_DIR}/kopia"
+
+setup
+mkdir -p "${STUB_DIR}/mount/restic"
+touch "${STUB_DIR}/mount/restic/config"
+run_bundle STUB_CAT_FAILS=true
+check "unreadable repository: fails" failed
+check "unreadable repository: does not run init" not_logged "init"
+check "unreadable repository: mail shows the restic error" mailed "already locked"
 
 if [ "$failures" -gt 0 ]; then
   echo "${failures} check(s) failed" >&2

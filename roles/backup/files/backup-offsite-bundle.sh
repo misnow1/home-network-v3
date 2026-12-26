@@ -26,6 +26,7 @@ fi
 : "${BUNDLE_REPO:?BUNDLE_REPO not set in $CONFIG}"
 : "${SOURCE_REPO:?SOURCE_REPO not set in $CONFIG}"
 : "${BUNDLE_COPY_TAGS:?BUNDLE_COPY_TAGS not set in $CONFIG}"
+BUNDLE_UNIT="${BUNDLE_UNIT:-ansible-backup-offsite-bundle}"
 
 export RESTIC_REPOSITORY="$BUNDLE_REPO"
 
@@ -33,14 +34,14 @@ mail_abort() {
   local reason="$1"
   local guidance="$2"
   backup_mail \
-    "[ansible-backup-offsite-bundle] ABORTED on $(hostname -s)" \
+    "[${BUNDLE_UNIT}] ABORTED on $(hostname -s)" \
     "Offsite bundle aborted on $(hostname -s) at $(date -Iseconds).
 
 Reason: ${reason}
 
 ${guidance}
 
-Nothing was written to the offsite bundle. Correct the cause, then run:
+The offsite bundle is not complete. Correct the cause, then run:
 
   ${0}
 
@@ -108,18 +109,43 @@ case "$BUNDLE_REPO" in
     ;;
 esac
 
+# Removes only stale locks. A lock in the source stops the nightly prune.
+unlock_repos() {
+  restic -r "$SOURCE_REPO" --password-file "$RESTIC_PASSWORD_FILE" unlock || true
+  if [ -e "$BUNDLE_REPO/config" ]; then
+    restic -r "$BUNDLE_REPO" --password-file "$RESTIC_PASSWORD_FILE" unlock || true
+  fi
+}
+
+# systemd sends TERM on a stop or a timeout. An interrupted restic copy keeps its lock.
+on_stop() {
+  trap '' TERM INT
+  unlock_repos
+  mail_abort \
+    "the run was STOPPED before it completed (stop, reboot or timeout)." \
+    "Run it again. restic skips the snapshots that are already on the disk."
+  exit 1
+}
+trap on_stop TERM INT
+
 mkdir -p "$BUNDLE_REPO"
 chmod 0700 "$BUNDLE_REPO"
 
-# restic cat config exits 10 when the repo is uninitialized.
-if ! restic cat config >/dev/null 2>&1; then
+unlock_repos
+
+if [ ! -e "$BUNDLE_REPO/config" ]; then
   echo "$(date -Iseconds) | bundle | initializing restic repository $BUNDLE_REPO"
   if ! restic init; then
     mail_abort \
       "restic init failed at $BUNDLE_REPO" \
-      "Check disk health, LUKS unlock, and ${RESTIC_PASSWORD_FILE}."
+      "Check the disk and ${RESTIC_PASSWORD_FILE}."
     exit 1
   fi
+elif ! restic_error="$(restic cat config 2>&1 >/dev/null)"; then
+  mail_abort \
+    "cannot read the repository at $BUNDLE_REPO: ${restic_error}" \
+    "Check the disk, the password and the repository locks."
+  exit 1
 fi
 
 prune_bundle() {
@@ -132,19 +158,20 @@ prune_bundle() {
     --prune
 }
 
-# A prune is the only way to get space back, so try it before the script stops.
-if ! backup_repo_space_ok; then
+# Checked before each item. A prune is the only way to get space back, so try it first.
+require_space() {
+  backup_repo_space_ok && return 0
   prune_bundle || true
-  if ! backup_repo_space_ok; then
-    mail_abort \
-      "the offsite disk is too full, even after a prune." \
-      "Use a larger disk, or lower the backup_offsite_bundle_keep_* values."
-    exit 1
-  fi
-fi
+  backup_repo_space_ok && return 0
+  mail_abort \
+    "the offsite disk is too full, even after a prune." \
+    "Use a larger disk, or lower the backup_offsite_bundle_keep_* values."
+  exit 1
+}
 
 status=0
 for tag in $BUNDLE_COPY_TAGS; do
+  require_space
   # restic copy succeeds when no snapshot matches, so check the source first.
   # Keep the output in a variable: "grep -q" in a pipe can fail under pipefail.
   snapshots="$(restic -r "$SOURCE_REPO" --password-file "$RESTIC_PASSWORD_FILE" \
@@ -174,6 +201,7 @@ if [ -f "$KOPIA_LIST" ]; then
       status=1
       continue
     fi
+    require_space
     echo "$(date -Iseconds) | bundle | restic backup ${kpath} (kopia)"
     if ! restic backup "$kpath" --tag kopia --tag offsite-bundle --verbose; then
       echo "$(date -Iseconds) | bundle | ERROR: kopia backup failed: $kpath" >&2
@@ -190,9 +218,9 @@ fi
 
 if [ "$status" -ne 0 ]; then
   backup_mail \
-    "[ansible-backup-offsite-bundle] FAILED on $(hostname -s)" \
+    "[${BUNDLE_UNIT}] FAILED on $(hostname -s)" \
     "Offsite bundle failed on $(hostname -s) at $(date -Iseconds).
-Check: journalctl -u ansible-backup-offsite-bundle.service -n 80
+Check: journalctl -u ${BUNDLE_UNIT}.service -n 80
 Bundle: $BUNDLE_REPO
 Source: $SOURCE_REPO"
   exit 1

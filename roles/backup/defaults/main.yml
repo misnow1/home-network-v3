@@ -58,8 +58,8 @@ backup_offsite_init: true
 # Offsite bundle on a USB or removable disk (issue #55). Ansible does not create the
 # repository. Without the disk, it would be on an internal disk.
 backup_offsite_bundle_enabled: false
-backup_offsite_bundle_mount: /mnt/restic-live-bundle
-backup_offsite_bundle_repository: /mnt/restic-live-bundle/restic
+backup_offsite_bundle_mount: /mnt/restic-offsite-bundle
+backup_offsite_bundle_repository: /mnt/restic-offsite-bundle/restic
 backup_offsite_bundle_script_path: /usr/local/bin/backup-offsite-bundle.sh
 backup_offsite_bundle_env_path: /etc/default/backup-offsite-bundle
 backup_offsite_bundle_kopia_list_path: /etc/ansible-managed/backup-offsite-kopia.paths
