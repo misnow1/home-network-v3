@@ -1,8 +1,0 @@
-{
- "containers": [],
- "networks": [],
- "directories": [],
- "paths": {"/srv/docker/app/config": null, "/srv/docker/app/absent-is-reported": null},
- "environment_files": {},
- "accounts": {"svc-app": {"uid": null, "name_of_uid": null}, "svc-media": {"uid": null, "name_of_uid": null}}
-}

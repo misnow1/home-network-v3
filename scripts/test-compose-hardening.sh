@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Prove that each hardening rule fails, using tests/fixtures/compose-hardening.
+# good.json is a host that breaks no rule. Each other fixture is a jq filter that changes it.
 # No Docker is necessary.
 set -euo pipefail
 
@@ -16,12 +17,22 @@ RULES=(
 output=""
 status=0
 
+# Print the facts of one fixture.
+facts() {
+  if [[ "$1" == good ]]; then
+    cat "${FIXTURES}/good.json"
+  else
+    jq --from-file "${FIXTURES}/$1.jq" "${FIXTURES}/good.json"
+  fi
+}
+
 check() {
-  local fixture="$1"
+  local fixture="$1" input
   shift
+  input="$(facts "${fixture}")" || die "${fixture}: the filter failed"
   status=0
   output="$(python3 "${ROOT}/tests/integration/files/compose_hardening_check.py" \
-    --policy "${FIXTURES}/policy.yml" "$@" <"${FIXTURES}/${fixture}.json")" || status=$?
+    --policy "${FIXTURES}/policy.yml" "$@" <<<"${input}")" || status=$?
 }
 
 broken_rules() {
@@ -45,6 +56,7 @@ expect_line() {
 
 main() {
   ensure_venv_path "${ROOT}"
+  require_cmd jq
 
   expect good 0 ""
   expect_line "Result: 0 violations, 0 warnings."
@@ -53,10 +65,10 @@ main() {
   local rule fixture found
   for rule in "${RULES[@]}"; do
     found=0
-    for fixture in "${FIXTURES}/bad-${rule}"*.json; do
+    for fixture in "${FIXTURES}/bad-${rule}"*.jq; do
       [[ -f "${fixture}" ]] || continue
       found=1
-      expect "$(basename "${fixture}" .json)" 1 "${rule}"
+      expect "$(basename "${fixture}" .jq)" 1 "${rule}"
     done
     [[ "${found}" -eq 1 ]] || die "no bad fixture for the rule ${rule}"
   done
