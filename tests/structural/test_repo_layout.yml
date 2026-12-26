@@ -74,7 +74,17 @@
       - scripts/vm
       - scripts/test-prod-safety.sh
       - tests/structural
-      - CONTEXT.md
+      - GLOSSARY.md
+      - CONTRIBUTING.md
+      - .vale.ini
+      - scripts/check-inline-code.py
+      - scripts/lint-prose.sh
+      - scripts/install-vale.sh
+      - styles/STE
+      - .prose-lint-exempt
+      - .inline-code-exempt
+      - docs/agents/code-review.md
+      - .claude/agents/correctness-reviewer.md
       - docs/ROADMAP.md
       - docs/vault-schema.md
       - docs/run-order.md

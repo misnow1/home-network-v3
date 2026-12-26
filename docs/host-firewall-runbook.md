@@ -28,7 +28,6 @@ host_firewall_edge_proxy_cidrs:
   - 192.168.7.23/32
 host_firewall_edge_published_ports:
   - 9191
-  - 4080
   - 8000
   - 9091
   - 32400
@@ -104,7 +103,7 @@ sudo ufw status verbose
 ```
 
 From a LAN client: NFS mount, SMB share, NUT `upsc`, Windows discovery (wsdd).
-From a non-proxy host: Docker backend ports (`9191`, `4080`, …) must be refused.
+From a non-proxy host: Docker backend ports (`9191`, `8000`, …) must be refused.
 
 ## Migration from `docker_engine_*_ufw`
 

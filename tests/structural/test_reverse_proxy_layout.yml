@@ -94,8 +94,8 @@
 
     - name: Reverse proxy | assert production example Authelia and Paperless mobile-app exception
       ansible.builtin.shell: |
-        # Guacamole paths require Authelia
-        grep -A8 '/guacamole' "{{ rp_example }}" | grep -q 'auth_required: true'
+        # Transmission has no login of its own that we rely on: it requires Authelia
+        grep -A8 'path: /transmission' "{{ rp_example }}" | grep -q 'auth_required: true'
         # Paperless must NOT use Authelia (iOS Paperless-ngx app cannot follow redirects)
         ! grep -A8 'name: paperless.2123studios.com' "{{ rp_example }}" | grep -q 'auth_required: true'
         grep -q 'reverse_proxy_rate_limit_zones' "{{ rp_example }}"
@@ -111,6 +111,28 @@
         grep -q 'reverse_proxy_authelia_url' "{{ rp_example }}"
         grep -q '192.168.7.152' "{{ rp_example }}"
         grep -q 'certbot_domains' "{{ rp_example }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    # A cold load of the portal fetches more files than the sign-in limit's burst, which
+    # leaves a blank page. Static files are exempt; "/" keeps the limit.
+    - name: Reverse proxy | assert Authelia static assets are not rate limited
+      vars:
+        example: "{{ lookup('ansible.builtin.file', rp_example) | from_yaml }}"
+        portal: "{{ example.reverse_proxy_sites | selectattr('name', 'equalto', 'auth.2123studios.com') | first }}"
+        by_path: "{{ dict(portal.locations | map(attribute='path') | zip(portal.locations)) }}"
+      ansible.builtin.assert:
+        that:
+          - "'/static/' in by_path"
+          - by_path['/static/'].rate_limit is not defined
+          - by_path['/static/'].proxy_pass == by_path['/'].proxy_pass
+          - by_path['/'].rate_limit is defined
+
+    # nginx defaults to 503, which reads as "backend down"; 429 says "throttled".
+    - name: Reverse proxy | assert rate limiting answers 429
+      ansible.builtin.shell: |
+        grep -qx 'limit_req_status 429;' "{{ repo_root }}/roles/reverse_proxy/templates/rate-limit-zones.conf.j2"
       args:
         executable: /bin/bash
       changed_when: false

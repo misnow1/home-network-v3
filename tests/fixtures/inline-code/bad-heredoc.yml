@@ -1,0 +1,6 @@
+---
+- name: Heredoc
+  ansible.builtin.shell: |
+    nsupdate <<EOF
+    send
+    EOF

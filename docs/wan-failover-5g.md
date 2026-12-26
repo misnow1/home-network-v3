@@ -123,7 +123,7 @@ painful while chat and maps remain usable.
 ## Service priority (operational model)
 
 **Survives without WAN (ignore cellular):** AD/Kerberos, LDAP VIP, Samba/NFS,
-local Plex/Guacamole/Paperless via LAN URLs, K8s east-west on VLAN 9, DHCP.
+local Plex/Paperless via LAN URLs, K8s east-west on VLAN 9, DHCP.
 
 **Should use cellular (small):** Phone messaging, light web on VLAN 1, Pi-hole
 recursion, mail relay → Gmail, optional rate-limited site-to-site VPN.

@@ -16,7 +16,7 @@ services:
       MARIADB_DATABASE: paperless
       MARIADB_USER: paperless
       MARIADB_PASSWORD: ${PAPERLESS_DB_PASSWORD}
-      MARIADB_ROOT_PASSWORD: ${PAPERLESS_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${PAPERLESS_DB_ROOT_PASSWORD}
   webserver:
     image: {{ paperless_image }}
     restart: unless-stopped

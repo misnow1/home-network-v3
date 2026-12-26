@@ -29,7 +29,6 @@ certbot_deploy_hook_reload_nginx: true
 certbot_domains:
   - auth.2123studios.com
   - bastion.2123studios.com
-  - guacamole.2123studios.com
   - kif.2123studios.com
   - paperless.2123studios.com
   - plex.2123studios.com
@@ -58,6 +57,15 @@ reverse_proxy_rate_limit_zones:
     rate: 30r/s
     size: 10m
 
+# --- CrowdSec WAF (playbooks/crowdsec.yml, docs/crowdsec-runbook.md) --------
+crowdsec_enabled: true
+crowdsec_enforce: false   # flip true after reviewing about a week of alerts
+crowdsec_share_signals: true
+# Paperless uploads over 10 MB are accepted without body inspection.
+crowdsec_appsec_large_body_paths:
+  - host: paperless.2123studios.com
+    path: /api/documents/post_document/
+
 reverse_proxy_sites:
   # Authelia portal — the auth service itself (no forward-auth on itself).
   - name: auth.2123studios.com
@@ -69,6 +77,9 @@ reverse_proxy_sites:
         rate_limit:
           zone: auth_portal
           burst: 30
+      # Not rate limited: one cold load of the portal exceeds the burst above.
+      - path: /static/
+        proxy_pass: http://192.168.7.152:9191
       - path: "= /api/verify"
         proxy_pass: http://192.168.7.152:9191
         include_proxy_snippet: false
@@ -82,26 +93,12 @@ reverse_proxy_sites:
           zone: auth_portal
           burst: 40
 
-  # Guacamole — protected by Authelia.
-  - name: guacamole.2123studios.com
-    server_names:
-      - guacamole.2123studios.com
-    locations:
-      - path: "= /"
-        return: "301 /guacamole/"
-      - path: /guacamole
-        proxy_pass: http://192.168.7.152:4080/guacamole
-        auth_required: true
-        websocket: true
-        rate_limit:
-          zone: proxied_apps
-          burst: 20
-
   # Paperless — no Authelia: Paperless-ngx iOS app cannot follow auth redirects.
   # Relies on Paperless native login + nginx rate_limit; backend on Docker VLAN only.
   - name: paperless.2123studios.com
     server_names:
       - paperless.2123studios.com
+    client_max_body_size: 100M
     locations:
       - path: /
         proxy_pass: http://192.168.7.152:8000
@@ -139,7 +136,7 @@ reverse_proxy_sites:
         include_proxy_snippet: false
         proxy_pass: https://plex_backend
 
-  # Bastion/kif landing — transmission + guacamole (both Authelia-protected).
+  # Bastion/kif landing — transmission (Authelia-protected).
   - name: bastion.2123studios.com
     server_names:
       - bastion.2123studios.com
@@ -153,13 +150,6 @@ reverse_proxy_sites:
           burst: 20
         extra_config: |
           proxy_pass_header X-Transmission-Session-Id;
-      - path: /guacamole
-        proxy_pass: http://192.168.7.152:4080/guacamole
-        auth_required: true
-        websocket: true
-        rate_limit:
-          zone: proxied_apps
-          burst: 20
 
   # In-cluster apps — proxy01 TLS + Authelia → MetalLB VIP (Phase 7 / 9).
   - name: whoami.2123studios.com

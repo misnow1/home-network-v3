@@ -9,7 +9,7 @@ Development and integration tests run on production **hypervisors** — **kvm01*
 **kif** (`inventories/production` `hypervisors` group). Clone the repo on either host,
 bootstrap the Python venv locally, and run the same scripts as CI.
 
-**Repo checkout:** kif often uses NFS home (`kif:/home/...`); kvm01 may use NFS or local
+**Repo checkout:** kif often uses NFS home (`kif:/home/...`). kvm01 may use NFS or local
 disk. VM disks and seed ISOs must live on **local libvirt storage** on the host running
 libvirt — see [docs/lab-storage.md](docs/lab-storage.md).
 
@@ -17,6 +17,7 @@ libvirt — see [docs/lab-storage.md](docs/lab-storage.md).
 
 - Python 3.11+
 - `./scripts/bootstrap-dev.sh` installs `ansible-core`, `ansible-lint`, `yamllint`, and Galaxy collections from `requirements.txt` / `requirements.yml`
+- The same script installs Vale, the prose linter, with `scripts/install-vale.sh`
 
 **System packages** (installed by `hypervisor.yml` on hypervisors — see [docs/software.md](docs/software.md)):
 
@@ -54,6 +55,8 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the slice plan and deferred work.
 
 | Path | Purpose |
 |---|---|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Rules for changes: tests, code, prose and review |
+| [GLOSSARY.md](GLOSSARY.md) | The terms that this repository uses |
 | `inventories/lab/` | Default inventory for development and integration tests |
 | `inventories/cka/` | CKA practice VMs on vlan3 (see [docs/cka-runbook.md](docs/cka-runbook.md)) |
 | `inventories/production/` | Gitignored production hosts — see [inventories/README.md](inventories/README.md) |

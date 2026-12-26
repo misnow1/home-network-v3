@@ -1,0 +1,26 @@
+---
+# Purge rather than edit: the package owns the nginx include and removes it.
+- name: CrowdSec | Purge the nginx bouncer
+  ansible.builtin.apt:
+    name: crowdsec-nginx-bouncer
+    state: absent
+    purge: true
+  notify: restart nginx for crowdsec
+
+- name: CrowdSec | Remove the bouncer ordering directive
+  ansible.builtin.file:
+    path: "{{ crowdsec_nginx_order_conf }}"
+    state: absent
+  notify: restart nginx for crowdsec
+
+- name: CrowdSec | Gather service facts
+  ansible.builtin.service_facts:
+
+- name: CrowdSec | Stop and disable the engine
+  ansible.builtin.service:
+    name: crowdsec
+    state: stopped
+    enabled: false
+  when:
+    - "'crowdsec.service' in ansible_facts.services"
+    - not ansible_check_mode

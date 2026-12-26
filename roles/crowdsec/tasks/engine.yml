@@ -1,0 +1,68 @@
+---
+- name: CrowdSec | Set observe or enforce mode for scenarios
+  ansible.builtin.template:
+    src: simulation.yaml.j2
+    dest: "{{ crowdsec_config_dir }}/simulation.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart crowdsec
+
+# Replaces the file "cscli setup" generates at install, so nginx logs are read once.
+- name: CrowdSec | Acquire nginx logs
+  ansible.builtin.template:
+    src: acquis-nginx.yaml.j2
+    dest: "{{ crowdsec_config_dir }}/acquis.d/setup.nginx.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart crowdsec
+
+- name: CrowdSec | Disconnect the Central API when signal sharing is off
+  ansible.builtin.copy:
+    dest: "{{ crowdsec_config_dir }}/config.yaml.local"
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      # Managed by Ansible: crowdsec_share_signals is false.
+      api:
+        server:
+          online_client: null
+  when: not (crowdsec_share_signals | bool)
+  notify: restart crowdsec
+
+- name: CrowdSec | Reconnect the Central API when signal sharing is on
+  ansible.builtin.file:
+    path: "{{ crowdsec_config_dir }}/config.yaml.local"
+    state: absent
+  when: crowdsec_share_signals | bool
+  notify: restart crowdsec
+
+- name: CrowdSec | List installed collections
+  ansible.builtin.command: cscli collections list -o json
+  register: crowdsec_collections_list
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: CrowdSec | Install collections
+  ansible.builtin.command: "cscli collections install {{ item }}"
+  loop: >-
+    {{ crowdsec_collections
+       | difference((crowdsec_collections_list.stdout | from_json).collections | map(attribute='name')) }}
+  changed_when: true
+  notify: restart crowdsec
+  when: not ansible_check_mode
+
+# cscli allowlists talks to the running engine, which is stopped after a rollback.
+- name: CrowdSec | Enable and start the engine
+  ansible.builtin.service:
+    name: crowdsec
+    state: started
+    enabled: true
+  when: not ansible_check_mode
+
+- name: CrowdSec | Manage the allowlist
+  ansible.builtin.include_tasks: allowlist.yml
+  when: not ansible_check_mode
