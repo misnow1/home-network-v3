@@ -1,0 +1,49 @@
+---
+# The Hardening check: report every hardening rule that the compose stacks on a host break.
+# It changes nothing. See docs/compose-hardening-runbook.md.
+
+- name: Hardening check of the compose stacks
+  hosts: hypervisors
+  become: true
+  gather_facts: false
+  vars:
+    policy_file: "{{ compose_hardening_policy_file | default(playbook_dir ~ '/vars/compose_hardening.yml') }}"
+  tasks:
+    - name: Read the rules
+      ansible.builtin.include_vars:
+        file: "{{ policy_file }}"
+
+    - name: Collect the facts from the host
+      ansible.builtin.script:
+        cmd: "files/compose_hardening_collect.py {{ compose_hardening_policy | to_json | b64encode }}"
+        executable: /usr/bin/python3
+      register: compose_hardening_facts
+      changed_when: false
+      check_mode: false
+
+    - name: Judge the facts
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/files/compose_hardening_check.py"
+          - --policy
+          - "{{ policy_file }}"
+          - --expect-rules
+          - "{{ compose_hardening_expected_rules | default([]) | join(',') }}"
+        stdin: "{{ compose_hardening_facts.stdout }}"
+      delegate_to: localhost
+      become: false
+      register: compose_hardening_report
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show the report
+      ansible.builtin.debug:
+        msg: "{{ compose_hardening_report.stdout_lines }}"
+
+    - name: Require the expected result
+      ansible.builtin.assert:
+        that: compose_hardening_report.rc == 0
+        fail_msg: The Hardening check failed. Read the report above.
+        quiet: true

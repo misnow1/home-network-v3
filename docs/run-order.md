@@ -50,6 +50,11 @@ Tier 2 CI runs `./scripts/test-prod-safety.sh` to verify wrapper guardrails with
 On the reverse proxy, run `playbooks/crowdsec.yml` after `reverse-proxy.yml` — see
 [crowdsec-runbook.md](crowdsec-runbook.md).
 
+## Compose stack hardening
+
+The Hardening check is read-only. Run it after you change a compose stack — see
+[compose-hardening-runbook.md](compose-hardening-runbook.md).
+
 ## Destructive playbooks
 
 Playbooks that create or rebuild directory services (for example `dc-bootstrap.yml`) must:

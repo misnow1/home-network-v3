@@ -1,0 +1,38 @@
+---
+# The policy for the fixtures in this directory. The real one is
+# tests/integration/vars/compose_hardening.yml.
+
+compose_hardening_policy:
+  stack_root: /srv/docker
+  jobs:
+    cache:
+      processes: [valkey-server, redis-server]
+      image: '^valkey/valkey:9(\.\d+){0,2}-alpine$'
+      image_name: Valkey 9 (Alpine)
+      healthcheck: '\bvalkey-cli\b.*\bping\b'
+    database:
+      processes: [mariadbd]
+      image: '^mariadb:12\.3(\.\d+)?$'
+      image_name: MariaDB 12.3
+  local_images: [local-built]
+  stacks:
+    app:
+      account: {name: svc-app, uid: 2000, gid: 2000}
+      extra_groups: [100]
+      mounts: [/data/library]
+      private_paths:
+        - {path: /srv/docker/app/config, max_mode: "0700"}
+        - {path: /srv/docker/app/absent-is-reported, max_mode: "0700"}
+      services:
+        web:
+          root_processes:
+            - {name: s6-svscan}
+            - {args: "bash ./run svc-cron"}
+            - {args: "sleep infinity", parent_args: "bash ./run svc-cron"}
+    media:
+      account: {name: svc-media, uid: 3000, gid: 3000}
+      host_network: true
+      services:
+        server:
+          root_processes:
+            - {name: httpd, main: true}
