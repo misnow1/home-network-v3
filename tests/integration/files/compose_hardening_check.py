@@ -40,6 +40,9 @@ class Report:
     def fail(self, rule, subject, message):
         self.violations[(rule, f"FAIL {rule} {subject}: {message}")] = None
 
+    def permit(self, subject, command):
+        self.permitted[f"ROOT {subject}: '{command}' is a permitted root process"] = None
+
     def warn(self, subject, message):
         self.warnings[f"WARN {subject}: {message}"] = None
 
@@ -95,10 +98,10 @@ def check_processes(report, name, stack, container):
     for process in container["processes"]:
         subject = f"{name}/{service}"
         if 0 in process["uid"]:
+            command = process.get("args") or process["name"]
             if is_permitted_root(process, container, entries):
-                report.permitted[f"ROOT {subject}: {process['name']} is a permitted supervisor"] = None
+                report.permit(subject, command)
             else:
-                command = process.get("args") or process["name"]
                 report.fail("root-process", subject, f"'{command}' runs as root")
             continue
         uids = set(process["uid"])
@@ -111,7 +114,7 @@ def check_processes(report, name, stack, container):
                 f"{process['name']} runs as {process['uid'][1]}:{process['gid'][1]}, "
                 f"not {account['uid']}:{account['gid']}",
             )
-        elif extra:
+        if extra:
             groups = ", ".join(map(str, extra))
             report.fail("process-id", subject, f"{process['name']} has the extra groups {groups}")
 
@@ -140,8 +143,8 @@ def check_container(report, name, stack, container, policy):
         report.fail("public-port", subject, "publishes all ports")
     for port in container["ports"]:
         if port["host_ip"] in ALL_INTERFACES:
-            address = f"port {port['container_port']} is published on all interfaces"
-            report.fail("public-port", subject, address)
+            message = f"port {port['container_port']} is published on all interfaces"
+            report.fail("public-port", subject, message)
     if container["network_mode"] == "host" and not stack.get("host_network"):
         report.fail("public-port", subject, "uses host networking")
 
@@ -159,10 +162,9 @@ def check_jobs(report, containers, jobs):
         if not re.match(settings["image"], image):
             report.fail("shared-image", subject, f"the {job} is {image}, not {settings['image_name']}")
         if "healthcheck" in settings:
-            healthcheck = " ".join(container["healthcheck"] or [])
-            if not healthcheck or healthcheck == "NONE":
+            if not container["healthcheck"]["present"]:
                 report.fail("cache-healthcheck", subject, "has no healthcheck")
-            elif not re.search(settings["healthcheck"], healthcheck):
+            elif job not in container["healthcheck"]["jobs"]:
                 report.fail("cache-healthcheck", subject, "the healthcheck does not ping the server")
     for job, found in images.items():
         if len(found) > 1:
@@ -180,7 +182,7 @@ def check_account(report, name, stack, facts):
         report.fail("account", name, f"uid {account['uid']} is {found['name_of_uid']}")
 
 
-def check_modes(report, name, stack, facts):
+def check_files(report, name, stack, facts):
     for item in stack.get("private_paths", []):
         found = facts["paths"][item["path"]]
         if found is None:
@@ -189,12 +191,17 @@ def check_modes(report, name, stack, facts):
         if found["mode"] & 0o777 & ~int(item["max_mode"], 8):
             mode = f"{found['mode']:04o}"
             report.fail("file-mode", name, f"{item['path']} is {mode}, limit {item['max_mode']}")
+        owner = item.get("owner", stack["account"]["uid"])
+        if found["uid"] != owner:
+            message = f"{item['path']} belongs to uid {found['uid']}, not {owner}"
+            report.fail("file-mode", name, message)
         if found["world_writable"]:
             count = found["world_writable"]
             report.fail("file-mode", name, f"{item['path']} has {count} world-writable entries")
     for secret in facts["environment_files"].get(name, []):
-        if secret["reachable"] and secret["mode"] & 0o007:
-            report.fail("file-mode", name, f"other users can reach {secret['path']}")
+        if secret["mode"] & 0o077:
+            mode = f"{secret['mode']:04o}"
+            report.fail("file-mode", name, f"{secret['path']} is {mode}, limit 0600")
 
 
 def check(facts, policy):
@@ -223,6 +230,7 @@ def check(facts, policy):
     for name, stack in stacks.items():
         containers = by_project.get(name, [])
         if not containers and name not in facts["directories"]:
+            report.warn(name, "not found on this host, so none of its rules were checked")
             continue
         if not containers:
             report.warn(
@@ -231,15 +239,15 @@ def check(facts, policy):
                 "were not inspected",
             )
         for container in containers:
-            if not container["running"]:
+            if not container["running"] or not container["processes"]:
                 report.warn(
                     f"{name}/{container['service']}",
-                    "not running: its processes and its job were not inspected",
+                    "no running process: its processes and its job were not inspected",
                 )
             check_container(report, name, stack, container, policy)
             inspected.append((f"{name}/{container['service']}", container))
         check_account(report, name, stack, facts)
-        check_modes(report, name, stack, facts)
+        check_files(report, name, stack, facts)
     check_jobs(report, inspected, policy.get("jobs", {}))
     return report
 
@@ -252,11 +260,11 @@ def parse_rules(text):
     return rules
 
 
-def main(arguments=None):
+def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--policy", required=True, help="YAML file that states the rules")
     parser.add_argument("--expect-rules", default="", help="comma-separated rules that must fail")
-    options = parser.parse_args(arguments)
+    options = parser.parse_args()
     try:
         expected = parse_rules(options.expect_rules)
         with open(options.policy, encoding="utf-8") as handle:

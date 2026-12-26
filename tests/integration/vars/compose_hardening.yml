@@ -1,5 +1,5 @@
 ---
-# The hardening rules for the compose stacks. This file is the only place that states them.
+# The stacks, their limits and their exceptions. This is the one place to state them.
 # compose_hardening_check.py reads it. See docs/compose-hardening-runbook.md.
 #
 # A stack is one compose project and its directory under stack_root. Keys of a stack:
@@ -7,7 +7,8 @@
 #   extra_groups  other supplementary groups that its processes can have
 #   host_network  true permits host networking
 #   mounts        host paths that it can mount from outside its own directory
-#   private_paths paths that must not be more open than max_mode
+#   private_paths paths that must not be more open than max_mode. The account owns them,
+#                 unless owner gives another uid.
 #   services      for each compose service, the root processes that it can have
 
 compose_hardening_policy:
@@ -51,11 +52,13 @@ compose_hardening_policy:
         - {path: /home/paperless, max_mode: "0750"}
         - {path: /home/paperless/consume, max_mode: "0770"}
         - {path: /home/paperless/consume-staging, max_mode: "0700"}
+        - {path: /home/paperless/export, max_mode: "0700"}
         - {path: /home/paperless/scripts, max_mode: "0700"}
         - {path: /home/paperless/gpt, max_mode: "0700"}
         - {path: /home/paperless/gpt/hocr, max_mode: "0700"}
         - {path: /home/paperless/gpt/pdf, max_mode: "0700"}
-        - {path: /srv/docker/paperless/webdav/httpd.conf, max_mode: "0600"}
+        # httpd reads this file as root when it starts.
+        - {path: /srv/docker/paperless/webdav/httpd.conf, max_mode: "0600", owner: 0}
         - {path: /var/lib/docker/volumes/paperless_redisdata/_data, max_mode: "0750"}
       services:
         webserver:
@@ -72,6 +75,8 @@ compose_hardening_policy:
     plex:
       account: {name: plex, uid: 10004, gid: 10004}
       extra_groups: [100]
+      # An exception to ADR 002, which publishes proxy-facing ports on one address.
+      # Plex keeps host networking, and UFW limits who can reach it.
       host_network: true
       # Issue #99 confirms the library folders. Until then, no mount is permitted.
       mounts: []

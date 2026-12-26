@@ -60,7 +60,7 @@ main() {
 
   expect good 0 ""
   expect_line "Result: 0 violations, 0 warnings."
-  expect_line "ROOT media/server: httpd is a permitted supervisor"
+  expect_line "ROOT media/server: 'httpd -DFOREGROUND' is a permitted root process"
 
   local rule fixture found
   for rule in "${RULES[@]}"; do
@@ -75,13 +75,20 @@ main() {
 
   expect many 1 "cache-healthcheck capabilities image-pin public-port unknown-stack"
 
+  check bad-process-id-uid
+  expect_line "app/cache: valkey-server runs as 999:2000, not 2000:2000"
+  check bad-process-id-group
+  expect_line "app/cache: valkey-server has the extra groups 0"
+
   expect stopped 0 ""
   expect_line "WARN media: not running"
-  expect_line "WARN app/cache: not running"
+  expect_line "WARN app/cache: no running process"
+  expect_line "WARN app/db: no running process"
   expect_line "WARN app: /srv/docker/app/absent-is-reported does not exist"
 
   expect empty 0 ""
-  expect_line "Result: 0 violations, 0 warnings."
+  expect_line "WARN app: not found on this host"
+  expect_line "Result: 0 violations, 2 warnings."
 
   check many --expect-rules cache-healthcheck,capabilities,image-pin,public-port,unknown-stack
   [[ "${status}" -eq 0 ]] || die "expected rules: exit ${status}: ${output}"

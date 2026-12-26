@@ -13,15 +13,11 @@
    "publish_all": false,
    "ports": [{"container_port": "8000/tcp", "host_ip": "192.168.7.152"}],
    "mounts": [
-    {"type": "bind", "source": "/srv/docker/app/config", "real_source": "/srv/docker/app/config"},
-    {"type": "bind", "source": "/data/library/films", "real_source": "/data/library/films"},
-    {
-     "type": "volume",
-     "source": "/var/lib/docker/volumes/app_data/_data",
-     "real_source": "/var/lib/docker/volumes/app_data/_data"
-    }
+    {"type": "bind", "real_source": "/srv/docker/app/config"},
+    {"type": "bind", "real_source": "/data/library/films"},
+    {"type": "volume", "real_source": "/var/lib/docker/volumes/app_data/_data"}
    ],
-   "healthcheck": null,
+   "healthcheck": {"present": false, "jobs": []},
    "processes": [
     {
      "pid": 10,
@@ -73,7 +69,7 @@
    "publish_all": false,
    "ports": [],
    "mounts": [],
-   "healthcheck": ["CMD", "valkey-cli", "ping"],
+   "healthcheck": {"present": true, "jobs": ["cache"]},
    "processes": [
     {
      "pid": 20,
@@ -98,7 +94,7 @@
    "publish_all": false,
    "ports": [],
    "mounts": [],
-   "healthcheck": null,
+   "healthcheck": {"present": false, "jobs": []},
    "processes": [
     {
      "pid": 30,
@@ -123,7 +119,7 @@
    "publish_all": false,
    "ports": [],
    "mounts": [],
-   "healthcheck": null,
+   "healthcheck": {"present": false, "jobs": []},
    "processes": [
     {
      "pid": 40,
@@ -157,7 +153,7 @@
    "publish_all": false,
    "ports": [],
    "mounts": [],
-   "healthcheck": null,
+   "healthcheck": {"present": false, "jobs": []},
    "processes": [
     {
      "pid": 50,
@@ -173,15 +169,9 @@
  "networks": [{"name": "bridge", "project": null}, {"name": "app_default", "project": "app"}],
  "directories": ["app", "media"],
  "paths": {
-  "/srv/docker/app/config": {"mode": 1472, "world_writable": 0},
-  "/srv/docker/app/absent-is-reported": {"mode": 448, "world_writable": 0}
+  "/srv/docker/app/config": {"mode": 1472, "world_writable": 0, "uid": 2000},
+  "/srv/docker/app/absent-is-reported": {"mode": 448, "world_writable": 0, "uid": 2000}
  },
- "environment_files": {
-  "app": [
-   {"path": "/srv/docker/app/.env", "mode": 384, "reachable": true},
-   {"path": "/srv/docker/app/closed.env", "mode": 420, "reachable": false}
-  ],
-  "media": []
- },
+ "environment_files": {"app": [{"path": "/srv/docker/app/.env", "mode": 384}], "media": []},
  "accounts": {"svc-app": {"uid": 2000, "name_of_uid": "svc-app"}, "svc-media": {"uid": 3000, "name_of_uid": "svc-media"}}
 }

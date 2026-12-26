@@ -1,1 +1,1 @@
-(.containers[] | select(.service == "cache")).healthcheck = ["CMD", "valkey-server", "--version"]
+(.containers[] | select(.service == "cache")).healthcheck = {present: true, jobs: []}

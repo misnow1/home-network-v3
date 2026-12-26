@@ -3,7 +3,7 @@
 The **Hardening check** reports every hardening rule that a host breaks.
 It covers every compose stack on the host. It changes nothing on the host.
 
-One file states the rules: [compose_hardening.yml](../tests/integration/vars/compose_hardening.yml).
+One file states the stacks, their limits and their exceptions: [compose_hardening.yml](../tests/integration/vars/compose_hardening.yml).
 [Issue #76](https://github.com/misnow1/home-network-v3/issues/76) gives the reasons for them.
 
 ## Run the check on kif
@@ -36,7 +36,12 @@ Then the slice starts a bad probe stack, and the check must report every rule.
 | `WARN <stack>: …` | The check did not inspect something. A warning does not make the check fail. |
 | `ROOT <stack>: …` | A permitted root process is running. |
 
-A stopped stack gives a warning only. Start the stack and run the check again before you record it as clean.
+The check cannot inspect the processes of a stopped stack, so it gives a warning.
+It still checks the files of that stack, and the settings of containers that exist.
+Those rules can fail. Start the stack and run the check again before you record it as clean.
+
+A healthcheck or a `docker exec` command can run as root for a moment.
+If a `root-process` line does not return in a second run, such a command probably caused it.
 
 ## The rules
 
@@ -49,7 +54,7 @@ A stopped stack gives a warning only. Start the stack and run the check again be
 | `cache-healthcheck` | A cache has no healthcheck that runs `valkey-cli ping`. | Add that healthcheck. |
 | `image-pin` | An image has no digest and no `x.y.z` version. | Pin the image. |
 | `shared-image` | A cache or database uses the wrong image, or stacks use different images. | Use the image that the rules file names. |
-| `file-mode` | A private path is too open, or other users can reach a secret file. | Set the mode that the report gives. |
+| `file-mode` | A private path is too open or has the wrong owner, or a `.env` file is not private. | Set the mode or owner that the report gives. |
 | `broad-mount` | A container mounts a path outside its stack directory that the rules do not list. | Mount only the folders that the service uses. |
 | `public-port` | A container publishes a port on all interfaces, or uses host networking without permission. | Publish on one address, as [ADR 002](adr/002-docker-edge-vlan.md) describes. |
 | `unknown-stack` | The host has a project, network, directory or container that the rules do not name. | Remove it, or add the stack to the rules file. |
@@ -64,10 +69,11 @@ It finds world-writable files only below the private directories.
 2. Permit a root process only if the image cannot start without it. Write the reason in a comment.
 3. Run `./scripts/test-compose-hardening.sh` and `./scripts/test-quick.sh`.
 
-Plex is the only stack that can use host networking.
+Plex is the only stack that can use host networking. This is an exception to
+[ADR 002](adr/002-docker-edge-vlan.md). UFW limits who can reach Plex.
 
 ## Change the check
 
-The [collector](../tests/integration/files/compose_hardening_collect.py) reads the host. It must never print container environment variables.
+The [collector](../tests/integration/files/compose_hardening_collect.py) reads the host. It must never send free text from a container, because `prod-run.sh` logs the output.
 The [checker](../tests/integration/files/compose_hardening_check.py) judges the facts.
 Add a fixture in `tests/fixtures/compose-hardening/` for each new way that a rule can fail.

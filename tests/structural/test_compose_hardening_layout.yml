@@ -44,7 +44,7 @@
 
     - name: Hardening | assert the collector never reads container environments
       ansible.builtin.assert:
-        that: lookup('ansible.builtin.file', integration ~ '/files/compose_hardening_collect.py') is not search('\bEnv\b')
+        that: lookup('ansible.builtin.file', integration ~ '/files/compose_hardening_collect.py') is not search('\\bEnv\\b')
 
     - name: Hardening | assert the playbook runs only the collector and the checker
       vars:

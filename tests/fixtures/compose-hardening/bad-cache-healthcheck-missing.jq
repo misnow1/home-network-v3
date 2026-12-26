@@ -1,1 +1,1 @@
-(.containers[] | select(.service == "cache")).healthcheck = null
+(.containers[] | select(.service == "cache")).healthcheck = {present: false, jobs: []}

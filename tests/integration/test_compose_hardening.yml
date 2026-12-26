@@ -6,10 +6,12 @@
   hosts: hypervisors
   become: true
   gather_facts: false
+  vars:
+    policy_file: "{{ compose_hardening_policy_file | default(playbook_dir ~ '/vars/compose_hardening.yml') }}"
   tasks:
     - name: Read the rules
       ansible.builtin.include_vars:
-        file: "{{ compose_hardening_policy_file | default(playbook_dir ~ '/vars/compose_hardening.yml') }}"
+        file: "{{ policy_file }}"
 
     - name: Collect the facts from the host
       ansible.builtin.script:
@@ -25,7 +27,7 @@
           - "{{ ansible_playbook_python }}"
           - "{{ playbook_dir }}/files/compose_hardening_check.py"
           - --policy
-          - "{{ compose_hardening_policy_file | default(playbook_dir ~ '/vars/compose_hardening.yml') }}"
+          - "{{ policy_file }}"
           - --expect-rules
           - "{{ compose_hardening_expected_rules | default([]) | join(',') }}"
         stdin: "{{ compose_hardening_facts.stdout }}"

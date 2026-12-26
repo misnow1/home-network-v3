@@ -2,7 +2,8 @@
 """Collect the facts that the hardening check judges. Read-only. Run as root.
 
 Prints one JSON document. It decides nothing: compose_hardening_check.py does that.
-It never prints container environment variables, because production runs are logged.
+prod-run.sh logs the output of a production run. Therefore no free text from a container
+leaves the host: no environment variables, healthcheck commands or unexpected arguments.
 """
 
 import argparse
@@ -14,16 +15,6 @@ import re
 import stat
 import subprocess
 import sys
-
-SECRETS = re.compile(
-    r"((?:--password(?:=|\s+)|(?<![\w-])-p|(?<![\w-])-a\s+|[A-Za-z_]*(?:PASS|SECRET|TOKEN)[A-Za-z_]*=))"
-    r"[^\s\"']+"
-)
-
-
-def redact(text):
-    return SECRETS.sub(r"\1<redacted>", text)
-
 
 def docker(*arguments):
     return subprocess.run(
@@ -37,7 +28,7 @@ def inspect(kind, identifiers):
     return json.loads(docker(kind, "inspect", *identifiers))
 
 
-def read_process(pid):
+def read_process(pid, known_arguments):
     """Read one process, or return None if it has exited."""
     try:
         with open(f"/proc/{pid}/status", encoding="utf-8", errors="replace") as handle:
@@ -53,22 +44,26 @@ def read_process(pid):
         if 0 in process["uid"]:
             with open(f"/proc/{pid}/cmdline", "rb") as handle:
                 words = handle.read().decode("utf-8", "replace").split("\0")
-            process["args"] = redact(" ".join(words).strip())
+            arguments = " ".join(words).strip()
+            if arguments in known_arguments:
+                process["args"] = arguments
     except (FileNotFoundError, ProcessLookupError):
         return None
     return process
 
 
-def processes(identifier):
+def processes(identifier, known_arguments):
     try:
         listing = docker("top", identifier, "-eo", "pid")
     except subprocess.CalledProcessError:
         # A container that stopped after the inspection has no processes to read.
-        if inspect("container", [identifier])[0]["State"]["Running"]:
+        state = inspect("container", [identifier])[0]["State"]
+        if state["Running"] and not state["Restarting"]:
             raise
         return []
     pids = [int(line) for line in listing.split()[1:]]
-    return [process for process in map(read_process, pids) if process]
+    found = (read_process(pid, known_arguments) for pid in pids)
+    return [process for process in found if process]
 
 
 def ports(data):
@@ -82,13 +77,49 @@ def ports(data):
     return [{"container_port": port, "host_ip": address} for port, address in sorted(found)]
 
 
-def container(data):
+def mount_facts(mount):
+    """A named volume that binds a host directory counts as a bind mount of it."""
+    kind, source = mount["Type"], mount.get("Source", "")
+    if kind == "volume":
+        options = inspect("volume", [mount["Name"]])[0].get("Options") or {}
+        if "bind" in options.get("o", "") and options.get("device", "").startswith("/"):
+            kind, source = "bind", options["device"]
+    return {"type": kind, "real_source": os.path.realpath(source)}
+
+
+def healthcheck_facts(test, jobs):
+    """Say which jobs the healthcheck satisfies. The command itself can hold a password."""
+    command = " ".join(test or [])
+    present = command not in ("", "NONE")
+    return {
+        "present": present,
+        "jobs": [
+            name
+            for name, settings in jobs.items()
+            if present and "healthcheck" in settings and re.search(settings["healthcheck"], command)
+        ],
+    }
+
+
+def known_arguments(policy):
+    """The command lines that the policy names for permitted root processes."""
+    return {
+        entry[key]
+        for stack in policy["stacks"].values()
+        for service in stack.get("services", {}).values()
+        for entry in service.get("root_processes", [])
+        for key in ("args", "parent_args")
+        if key in entry
+    }
+
+
+def container(data, policy):
     """Reduce an inspection to the fields that the rules need."""
     config = data["Config"]
     host = data["HostConfig"]
     labels = config.get("Labels") or {}
-    running = data["State"]["Running"]
-    healthcheck = (config.get("Healthcheck") or {}).get("Test")
+    # A container in its restart delay reports that it runs, but it has no processes.
+    running = data["State"]["Running"] and not data["State"]["Restarting"]
     return {
         "name": data["Name"].lstrip("/"),
         "project": labels.get("com.docker.compose.project"),
@@ -101,16 +132,11 @@ def container(data):
         "network_mode": host.get("NetworkMode", ""),
         "publish_all": host.get("PublishAllPorts", False),
         "ports": ports(data),
-        "mounts": [
-            {
-                "type": mount["Type"],
-                "source": mount.get("Source", ""),
-                "real_source": os.path.realpath(mount.get("Source", "")),
-            }
-            for mount in data.get("Mounts") or []
-        ],
-        "healthcheck": [redact(part) for part in healthcheck] if healthcheck else None,
-        "processes": processes(data["Id"]) if running else [],
+        "mounts": [mount_facts(mount) for mount in data.get("Mounts") or []],
+        "healthcheck": healthcheck_facts(
+            (config.get("Healthcheck") or {}).get("Test"), policy.get("jobs", {})
+        ),
+        "processes": processes(data["Id"], known_arguments(policy)) if running else [],
     }
 
 
@@ -129,8 +155,8 @@ def count_world_writable(path):
                 status = os.lstat(os.path.join(directory, name))
             except FileNotFoundError:
                 continue
-            kind_counts = stat.S_ISREG(status.st_mode) or stat.S_ISDIR(status.st_mode)
-            if kind_counts and status.st_dev == device and status.st_mode & stat.S_IWOTH:
+            is_file_or_directory = stat.S_ISREG(status.st_mode) or stat.S_ISDIR(status.st_mode)
+            if is_file_or_directory and status.st_dev == device and status.st_mode & stat.S_IWOTH:
                 count += 1
     return count
 
@@ -143,19 +169,9 @@ def path_facts(path):
     directory = stat.S_ISDIR(status.st_mode)
     return {
         "mode": stat.S_IMODE(status.st_mode),
+        "uid": status.st_uid,
         "world_writable": count_world_writable(path) if directory else 0,
     }
-
-
-def reachable_by_others(path):
-    """True if other users can pass through every parent directory of path."""
-    parent = os.path.dirname(os.path.realpath(path))
-    while True:
-        if not os.stat(parent).st_mode & stat.S_IXOTH:
-            return False
-        if parent == os.path.dirname(parent):
-            return True
-        parent = os.path.dirname(parent)
 
 
 def environment_files(directory):
@@ -164,13 +180,7 @@ def environment_files(directory):
         name = entry.name
         secret = name == ".env" or name.startswith(".env.") or name.endswith(".env")
         if secret and not name.endswith(".example") and entry.is_file():
-            found.append(
-                {
-                    "path": entry.path,
-                    "mode": stat.S_IMODE(entry.stat().st_mode),
-                    "reachable": reachable_by_others(entry.path),
-                }
-            )
+            found.append({"path": entry.path, "mode": stat.S_IMODE(entry.stat().st_mode)})
     return found
 
 
@@ -195,7 +205,7 @@ def collect(policy):
         directories = sorted(entry.name for entry in os.scandir(stack_root) if entry.is_dir())
     stacks = policy["stacks"]
     return {
-        "containers": [container(data) for data in inspect("container", identifiers)],
+        "containers": [container(data, policy) for data in inspect("container", identifiers)],
         "networks": [
             {
                 "name": network["Name"],

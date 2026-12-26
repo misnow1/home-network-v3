@@ -1,1 +1,1 @@
-"/srv/docker/app-other" as $source | $source as $real | (.containers[] | select(.service == "web")).mounts += [{type: "bind", source: $source, real_source: $real}]
+(.containers[] | select(.service == "web")).mounts += [{type: "bind", real_source: "/srv/docker/app-other"}]
