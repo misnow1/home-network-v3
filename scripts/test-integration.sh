@@ -252,6 +252,7 @@ run_hypervisor_integration() {
 run_paperless_integration() {
   local setup=tests/integration/setup_lab_paperless.yml
   local assertions=tests/integration/test_paperless_converged.yml
+  local migration
 
   log_info "Integration VM lifecycle for ${LAB_HOST} (slice=paperless)"
   "${ROOT}/scripts/lab/vm-destroy.sh" "${LAB_HOST}" || true
@@ -275,7 +276,11 @@ run_paperless_integration() {
   run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}" --check
 
   log_info "Converging Paperless on ${LAB_HOST} (migration)"
-  run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}"
+  migration="$(run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}")" ||
+    die "the migration failed: ${migration}"
+  printf '%s\n' "${migration}"
+  grep -A1 -F 'Paperless | Drain the task queue' <<<"${migration}" | grep -q '^changed:' ||
+    die "the migration did not drain the task queue"
 
   log_info "Converging Paperless on ${LAB_HOST} (idempotency check)"
   assert_ansible_playbook_idempotent "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}"

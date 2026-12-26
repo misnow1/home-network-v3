@@ -20,9 +20,15 @@ run() {
     FAIL_STOP="${3:-}" bash "${DRAIN}" "${work}" 2>&1)" || status=$?
 }
 
-# The number of services that the drain started again. The web server starts only then.
-resumed() {
-  grep -c -- ' -u /run/service/svc-webserver' "${work}/calls" || true
+# Fail unless the drain started all four services again. The first start of the worker is not one.
+require_resumed() {
+  local name expected
+  for name in worker consumer scheduler webserver; do
+    expected=1
+    [[ "${name}" != worker ]] || expected=2
+    [[ "$(grep -c -- " -u /run/service/svc-${name}\$" "${work}/calls")" -eq "${expected}" ]] ||
+      die "$1: svc-${name} did not start again"
+  done
 }
 
 main() {
@@ -34,7 +40,7 @@ main() {
 
   run 0 60
   [[ "${status}" -eq 0 ]] || die "idle stack: exit ${status}: ${output}"
-  [[ "$(resumed)" -eq 0 ]] || die "idle stack: services started again"
+  ! grep -q -- ' -u /run/service/svc-webserver' "${work}/calls" || die "idle stack: services started again"
   grep -q -- ' -d /run/service/svc-worker' "${work}/calls" || die "the worker did not stop"
 
   [[ "$(grep -n -m1 -- ' -u /run/service/svc-worker' "${work}/calls" | cut -d: -f1)" -eq 1 ]] ||
@@ -42,19 +48,23 @@ main() {
 
   run 1 0
   [[ "${status}" -ne 0 ]] || die "busy queue: the drain succeeded"
-  [[ "$(resumed)" -eq 1 ]] || die "busy queue: $(resumed) web server starts, expected 1"
+  require_resumed "busy queue"
   ! grep -q -- ' -d /run/service/svc-worker' "${work}/calls" || die "busy queue: the worker stopped"
 
   run 0 60 worker
   [[ "${status}" -ne 0 ]] || die "slow worker: the drain succeeded"
-  [[ "$(resumed)" -eq 1 ]] || die "slow worker: $(resumed) web server starts, expected 1"
+  require_resumed "slow worker"
+
+  UNACKED_AFTER_STOP=1 run 0 60
+  [[ "${status}" -ne 0 ]] || die "unacknowledged task: the drain succeeded"
+  require_resumed "unacknowledged task"
 
   # The reader of the output is gone, as after a lost connection.
   : >"${work}/calls"
   PATH="${work}/bin:${PATH}" CALLS="${work}/calls" QUEUE=1 IDLE_SECONDS=0 FAIL_STOP="" \
     bash "${DRAIN}" "${work}" 2>&1 | true || true
   sleep 1
-  [[ "$(resumed)" -eq 1 ]] || die "closed output: the services did not start again"
+  require_resumed "closed output"
 
   log_info "Paperless drain script passed"
 }

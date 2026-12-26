@@ -67,6 +67,11 @@
           - lab@lab.test
         chdir: "{{ lab_compose_dir }}"
       changed_when: true
+      # The web server can still migrate the database.
+      register: lab_admin
+      until: lab_admin.rc == 0
+      retries: 30
+      delay: 10
       when: paperless_lab_phase == 'admin'
 
     - name: Prepare the old stack

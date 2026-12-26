@@ -77,6 +77,20 @@
       changed_when: false
       failed_when: lab_health.stdout != 'healthy'
 
+    # The role treats a dump with a REDIS header as the old cache.
+    - name: Write a cache dump
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, broker, valkey-cli, save]
+        chdir: "{{ paperless_install_root }}"
+      changed_when: true
+
+    - name: Read the header of the cache dump
+      ansible.builtin.command:
+        argv: [head, --bytes=6, /var/lib/docker/volumes/paperless_redisdata/_data/dump.rdb]
+      register: lab_dump_header
+      changed_when: false
+      failed_when: lab_dump_header.stdout != 'VALKEY'
+
     - name: Stop the cache
       ansible.builtin.command:
         argv: [docker, compose, rm, --stop, --force, broker]
