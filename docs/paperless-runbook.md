@@ -69,6 +69,11 @@ If you cannot, or if you restored an old backup of `paperless_redisdata`, add `-
 You lose the tasks that wait in Redis or in its dump. You lose no documents.
 
 If the play says that containers run without a compose file, put `docker-compose.yml` back.
+If you have no copy, do these steps:
+
+1. Wait until Paperless shows no running task.
+2. Run `docker stop paperless-webserver-1 paperless-broker-1 paperless-db-1 paperless-webdav-1 paperless-paperless-gpt-1`.
+3. Converge with `-e paperless_discard_cache=true`.
 
 ### Roll back
 
