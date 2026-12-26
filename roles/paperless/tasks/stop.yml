@@ -6,11 +6,32 @@
   changed_when: false
   failed_when: paperless_backup_state.stdout in ['active', 'activating']
 
-# A restore can bring back the volumes without the compose file. Then no service runs.
+# A restore can bring back the volumes without the compose file.
 - name: Paperless | Look for the compose file
   ansible.builtin.stat:
     path: "{{ paperless_install_root }}/docker-compose.yml"
   register: paperless_compose_file
+
+# Without the file, compose cannot stop the containers. Ask Docker if any of them still run.
+- name: Paperless | Find containers that have no compose file
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --quiet
+      - --filter
+      - "label=com.docker.compose.project={{ paperless_compose_project }}"
+  register: paperless_orphans
+  changed_when: false
+  when: not paperless_compose_file.stat.exists
+
+- name: Paperless | Refuse to change the volumes of containers that still run
+  ansible.builtin.assert:
+    that: paperless_orphans.stdout | length == 0
+    fail_msg: >-
+      Paperless containers run, but {{ paperless_install_root }}/docker-compose.yml is missing.
+      Put the file back and run the converge again. See docs/paperless-runbook.md.
+  when: not paperless_compose_file.stat.exists
 
 - name: Paperless | Find the running services
   ansible.builtin.command:
@@ -26,9 +47,9 @@
       (['broker', 'webserver'] | difference(paperless_running.stdout_lines | default([])) | length == 0)
       or (paperless_discard_cache | bool)
     fail_msg: >-
-      The cache holds a Redis dump, and the stack does not run, so queued tasks cannot be drained.
-      Start the old stack and run the converge again. If you accept the loss of queued tasks,
-      add -e paperless_discard_cache=true. See docs/paperless-runbook.md.
+      The old cache can hold queued tasks, and they cannot be drained, because the web server
+      and Redis do not both run. Start the old stack and run the converge again. If you accept
+      the loss of queued tasks, add -e paperless_discard_cache=true. See docs/paperless-runbook.md.
   # A running Redis without a dump can hold tasks. It writes them to a dump when it stops.
   when: >-
     paperless_dump_format == 'REDIS'

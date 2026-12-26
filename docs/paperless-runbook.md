@@ -64,9 +64,11 @@ Do these steps:
 4. Preview the converge, then apply it.
 5. Run the [Hardening check](compose-hardening-runbook.md) and scan one document.
 
-If the play says that the cache holds a Redis dump and the stack does not run, start the old stack.
+If the play says that the old cache can hold queued tasks, start the old stack and converge again.
 If you cannot, or if you restored an old backup of `paperless_redisdata`, add `-e paperless_discard_cache=true`.
-You lose the tasks that wait in that dump. You lose no documents.
+You lose the tasks that wait in Redis or in its dump. You lose no documents.
+
+If the play says that containers run without a compose file, put `docker-compose.yml` back.
 
 ### Roll back
 

@@ -51,6 +51,14 @@ main() {
   require_resumed "busy queue"
   ! grep -q -- ' -d /run/service/svc-worker' "${work}/calls" || die "busy queue: the worker stopped"
 
+  UNACKED_BEFORE_STOP=1 run 0 0
+  [[ "${status}" -ne 0 ]] || die "unacknowledged task before the stop: the drain succeeded"
+  ! grep -q -- ' -d /run/service/svc-worker' "${work}/calls" || die "unacknowledged task: the worker stopped"
+
+  ACTIVE="* {'name': 'documents.tasks.consume_file'}" run 0 0
+  [[ "${status}" -ne 0 ]] || die "active task: the drain succeeded"
+  ! grep -q -- ' -d /run/service/svc-worker' "${work}/calls" || die "active task: the worker stopped"
+
   run 0 60 worker
   [[ "${status}" -ne 0 ]] || die "slow worker: the drain succeeded"
   require_resumed "slow worker"

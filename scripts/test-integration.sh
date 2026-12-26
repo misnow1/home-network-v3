@@ -249,6 +249,15 @@ run_hypervisor_integration() {
   "${ROOT}/scripts/lab/vm-destroy.sh" "${LAB_HOST}"
 }
 
+# Converge Paperless and require that it fails with the given message.
+refuse_paperless_converge() {
+  local message="$1" output
+  if output="$(run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}")"; then
+    die "the converge did not refuse: ${message}"
+  fi
+  grep -qF -- "${message}" <<<"${output}" || die "the converge failed for another reason: ${output}"
+}
+
 run_paperless_integration() {
   local setup=tests/integration/setup_lab_paperless.yml
   local assertions=tests/integration/test_paperless_converged.yml
@@ -264,12 +273,20 @@ run_paperless_integration() {
 
   log_info "Proving that a stopped old stack is not migrated"
   run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=stop
-  if run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}"; then
-    die "the converge deleted a cache dump without a drain"
-  fi
+  refuse_paperless_converge "The old cache can hold queued tasks"
   run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=start
 
+  log_info "Proving that running containers without a compose file are not changed"
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=hide
+  refuse_paperless_converge "docker-compose.yml is missing"
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=show
+
   # The migration must also drain and delete the dump when Redis has not written one yet.
+  log_info "Proving that a Redis without a dump and without a web server is not stopped"
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=web_stop
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=nodump
+  refuse_paperless_converge "The old cache can hold queued tasks"
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=web_start
   run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=nodump
 
   log_info "Previewing the migration on ${LAB_HOST}"

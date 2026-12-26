@@ -161,6 +161,7 @@
         that:
           - paperless_stop_tasks is search('ansible-backup.service')
           - paperless_stop_tasks is search('paperless_discard_cache')
+          - paperless_stop_tasks is search('paperless_orphans.stdout')
           - paperless_stack_tasks.index('migrate.yml') < paperless_stack_tasks.index('docker-compose.yml.j2')
           - paperless_stack_tasks is search('up.yml')
 
