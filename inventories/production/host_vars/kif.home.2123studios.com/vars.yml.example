@@ -219,7 +219,7 @@ backup_schedule_enabled: true
 backup_schedule_on_calendar: "02:30"
 backup_schedule_randomized_delay_sec: 300
 backup_offsite_copy_enabled: false
-# Live go-bag on USB (issue #55). Timer off until a disk is mounted at the path.
+# Offsite bundle on a USB disk (issue #55). Keep the timer off until you have the disk.
 backup_offsite_bundle_enabled: true
 backup_offsite_bundle_timer_enabled: false
 backup_offsite_bundle_mount: /mnt/restic-live-bundle

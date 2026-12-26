@@ -45,7 +45,7 @@ Canonical backlog for slices and deferred work. Update this file when scope chan
 |---|---|---|---|---|
 | 1 | 26 | Reverse proxy (nginx + Authelia) | **in progress** | proxy01 VM + VLAN 4 docker edge; split from bastion — [reverse-proxy-runbook.md](reverse-proxy-runbook.md), [adr/002-docker-edge-vlan.md](adr/002-docker-edge-vlan.md), [edge-access-model.md](edge-access-model.md) |
 | 1 | 26+ | Edge WAF (CrowdSec) | **in progress** | Lab slice passes; production observe period, then enforce — [crowdsec-runbook.md](crowdsec-runbook.md), [adr/004-edge-waf.md](adr/004-edge-waf.md) |
-| 2 | 23 | Restic scheduling + offsite copy | **in progress** | Nightly kif repo + AD live (PR #53). Restore drill still pending. Live USB go-bag in progress (#55). `/media/projects` archive is #54. — [backup-runbook.md](backup-runbook.md) |
+| 2 | 23 | Restic scheduling + offsite copy | **in progress** | Nightly kif repo + AD live (PR #53). Restore drill still pending. USB offsite bundle in progress (#55). `/media/projects` archive is #54. — [backup-runbook.md](backup-runbook.md) |
 | 3 | 31 | Kubernetes lab platform | **in progress** | Phases 0–9 live (hybrid edge + Uptime Kuma + NFS CSI + etcd snapshots off-box). Remaining: Argo CD — [kubernetes-runbook.md](kubernetes-runbook.md), [adr/003-home-kubernetes.md](adr/003-home-kubernetes.md) |
 
 ## Active — automation backlog (post-reimage)

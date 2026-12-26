@@ -117,6 +117,10 @@ The small handler on a DHCP server that forwards lease events to the **DDNS API*
 **Scope manifest**:
 The declared list of what a backup includes.
 
+**Offsite bundle**:
+A copy of the most important backup data on a removable disk that stays at another location.
+_Avoid_: go-bag, live bundle
+
 **Restore drill**:
 A rehearsed restore that proves you can use a backup.
 

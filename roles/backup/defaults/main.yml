@@ -55,8 +55,8 @@ backup_offsite_repository: ""
 backup_offsite_copy_enabled: false
 backup_offsite_init: true
 
-# Live go-bag on removable media (issue #55). Ansible never creates the restic
-# directory itself — that would silently land on RAID6 if the USB is unmounted.
+# Offsite bundle on a USB or removable disk (issue #55). Ansible does not create the
+# repository. Without the disk, it would be on an internal disk.
 backup_offsite_bundle_enabled: false
 backup_offsite_bundle_mount: /mnt/restic-live-bundle
 backup_offsite_bundle_repository: /mnt/restic-live-bundle/restic

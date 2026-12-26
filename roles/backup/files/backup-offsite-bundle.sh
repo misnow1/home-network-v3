@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Managed by Ansible (roles/backup). Do not edit on the host.
-# Copy live restic snapshots (home, docker, AD, compose) plus Kopia trees onto
-# a USB (or other) mount. Refuses to run if that path is not a mountpoint or
-# shares a device with /archive.
+# Copy the restic snapshots of the most important data (home, Docker, AD, Compose) and the
+# Kopia trees to a USB or removable disk. The script stops if the mount path has
+# no such disk, so that it cannot write a false offsite copy.
 # Usage: backup-offsite-bundle.sh
 set -uo pipefail
 
@@ -34,26 +34,26 @@ mail_abort() {
   local guidance="$2"
   backup_mail \
     "[ansible-backup-offsite-bundle] ABORTED on $(hostname -s)" \
-    "Live offsite bundle aborted on $(hostname -s) at $(date -Iseconds).
+    "Offsite bundle aborted on $(hostname -s) at $(date -Iseconds).
 
 Reason: ${reason}
 
 ${guidance}
 
-Nothing was written to ${SOURCE_REPO}. Plug in the disk, mount it at ${BUNDLE_MOUNT},
-then rerun:
+Nothing was written to the offsite bundle. Correct the cause, then run:
 
   ${0}
 
-See docs/backup-runbook.md (offsite live bundle)."
+See docs/backup-runbook.md (offsite bundle)."
   echo "$reason" >&2
 }
 
-exec 9>/run/ansible-backup.lock
+LOCK_FILE="${BACKUP_LOCK_FILE:-/run/ansible-backup.lock}"
+exec 9>"$LOCK_FILE"
 if ! flock -n 9; then
   mail_abort \
-    "another ansible-backup run holds /run/ansible-backup.lock" \
-    "Wait for ansible-backup.service to finish (after ~02:40), then rerun."
+    "another ansible-backup run holds ${LOCK_FILE}" \
+    "Wait for ansible-backup.service to finish, then run the script again."
   exit 1
 fi
 
@@ -71,16 +71,42 @@ if ! mountpoint -q "$BUNDLE_MOUNT"; then
   exit 1
 fi
 
-if [ -d /archive ]; then
-  archive_dev="$(stat -c %d /archive)"
-  bundle_dev="$(stat -c %d "$BUNDLE_MOUNT")"
-  if [ "$archive_dev" = "$bundle_dev" ]; then
-    mail_abort \
-      "$BUNDLE_MOUNT is on the same device as /archive — refusing to fake an offsite copy." \
-      "Mount removable media at ${BUNDLE_MOUNT}. Do not point this job at RAID6."
-    exit 1
-  fi
+# True only if every physical disk below the mount is USB or removable. A RAID or
+# internal volume on this host is not an offsite copy.
+on_removable_disk() {
+  local source line disks=0
+  source="$(findmnt -n -o SOURCE --target "$BUNDLE_MOUNT")" || return 1
+  # findmnt adds the subdirectory of a bind mount in brackets.
+  source="${source%%\[*}"
+  while IFS= read -r line; do
+    case "$line" in
+      *'TYPE="disk"'*) ;;
+      *) continue ;;
+    esac
+    case "$line" in
+      *'TRAN="usb"'* | *'RM="1"'*) disks=$((disks + 1)) ;;
+      *) return 1 ;;
+    esac
+  done < <(lsblk -s -n -P -o TYPE,TRAN,RM "$source")
+  [ "$disks" -gt 0 ]
+}
+
+if ! on_removable_disk; then
+  mail_abort \
+    "$BUNDLE_MOUNT is not on a USB or removable disk." \
+    "Mount the offsite disk at ${BUNDLE_MOUNT}. Do not use a volume on an internal disk."
+  exit 1
 fi
+
+case "$BUNDLE_REPO" in
+  "${BUNDLE_MOUNT%/}"/*) ;;
+  *)
+    mail_abort \
+      "$BUNDLE_REPO is not below ${BUNDLE_MOUNT}." \
+      "Correct backup_offsite_bundle_repository in the inventory."
+    exit 1
+    ;;
+esac
 
 mkdir -p "$BUNDLE_REPO"
 chmod 0700 "$BUNDLE_REPO"
@@ -96,12 +122,38 @@ if ! restic cat config >/dev/null 2>&1; then
   fi
 fi
 
-if ! backup_require_repo_space "offsite live bundle"; then
-  exit 1
+prune_bundle() {
+  [ "${BUNDLE_PRUNE_ENABLED:-false}" = "true" ] || return 0
+  echo "$(date -Iseconds) | bundle | prune"
+  restic forget \
+    --keep-daily "${BUNDLE_KEEP_DAILY:-7}" \
+    --keep-weekly "${BUNDLE_KEEP_WEEKLY:-4}" \
+    --keep-monthly "${BUNDLE_KEEP_MONTHLY:-6}" \
+    --prune
+}
+
+# A prune is the only way to get space back, so try it before the script stops.
+if ! backup_repo_space_ok; then
+  prune_bundle || true
+  if ! backup_repo_space_ok; then
+    mail_abort \
+      "the offsite disk is too full, even after a prune." \
+      "Use a larger disk, or lower the backup_offsite_bundle_keep_* values."
+    exit 1
+  fi
 fi
 
 status=0
 for tag in $BUNDLE_COPY_TAGS; do
+  # restic copy succeeds when no snapshot matches, so check the source first.
+  # Keep the output in a variable: "grep -q" in a pipe can fail under pipefail.
+  snapshots="$(restic -r "$SOURCE_REPO" --password-file "$RESTIC_PASSWORD_FILE" \
+    snapshots --tag "$tag" --json)" || snapshots=""
+  if [[ "$snapshots" != *'"id"'* ]]; then
+    echo "$(date -Iseconds) | bundle | ERROR: no readable snapshot with tag ${tag} in ${SOURCE_REPO}" >&2
+    status=1
+    continue
+  fi
   echo "$(date -Iseconds) | bundle | restic copy --tag ${tag}"
   if ! restic -r "$BUNDLE_REPO" --password-file "$RESTIC_PASSWORD_FILE" \
     copy --from-repo "$SOURCE_REPO" --from-password-file "$RESTIC_PASSWORD_FILE" \
@@ -118,7 +170,8 @@ if [ -f "$KOPIA_LIST" ]; then
       ''|\#*) continue ;;
     esac
     if [ ! -d "$kpath" ]; then
-      echo "$(date -Iseconds) | bundle | WARNING: kopia path missing, skipping: $kpath" >&2
+      echo "$(date -Iseconds) | bundle | ERROR: kopia path missing: $kpath" >&2
+      status=1
       continue
     fi
     echo "$(date -Iseconds) | bundle | restic backup ${kpath} (kopia)"
@@ -129,23 +182,16 @@ if [ -f "$KOPIA_LIST" ]; then
   done < "$KOPIA_LIST"
 fi
 
-if [ "$status" -eq 0 ] && [ "${BUNDLE_PRUNE_ENABLED:-false}" = "true" ]; then
-  echo "$(date -Iseconds) | bundle | prune"
-  if ! restic forget \
-    --keep-daily "${BUNDLE_KEEP_DAILY:-7}" \
-    --keep-weekly "${BUNDLE_KEEP_WEEKLY:-4}" \
-    --keep-monthly "${BUNDLE_KEEP_MONTHLY:-6}" \
-    --prune; then
-    status=1
-  fi
-elif [ "$status" -ne 0 ]; then
+if [ "$status" -eq 0 ]; then
+  prune_bundle || status=1
+else
   echo "$(date -Iseconds) | bundle | prune skipped because copy/backup failed" >&2
 fi
 
 if [ "$status" -ne 0 ]; then
   backup_mail \
     "[ansible-backup-offsite-bundle] FAILED on $(hostname -s)" \
-    "Live offsite bundle failed on $(hostname -s) at $(date -Iseconds).
+    "Offsite bundle failed on $(hostname -s) at $(date -Iseconds).
 Check: journalctl -u ansible-backup-offsite-bundle.service -n 80
 Bundle: $BUNDLE_REPO
 Source: $SOURCE_REPO"
