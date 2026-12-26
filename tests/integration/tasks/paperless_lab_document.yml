@@ -8,15 +8,5 @@
     group: "{{ paperless_container_gid }}"
     mode: "0660"
 
-- name: Lab document | Wait until Paperless lists it
-  ansible.builtin.uri:
-    url: "http://{{ paperless_web_bind }}/api/documents/?title__icontains={{ lab_document_title }}"
-    url_username: "{{ paperless_lab_admin_user }}"
-    url_password: "{{ paperless_lab_admin_password }}"
-    force_basic_auth: true
-    headers: {Host: webserver}
-    return_content: true
-  register: lab_document
-  until: lab_document.status == 200 and lab_document.json.count > 0
-  retries: 60
-  delay: 10
+- name: Lab document | Wait for it
+  ansible.builtin.include_tasks: paperless_lab_find.yml

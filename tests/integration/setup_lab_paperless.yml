@@ -1,17 +1,20 @@
 ---
-# Prepare the lab host for the Paperless slice. Lab only.
+# Prepare the lab host for the Paperless integration slice. Lab only.
 # By default it starts the old stack and stores one document, so that the converge has data to move.
+#   -e paperless_lab_phase=nodump  delete the Redis dump while the old stack runs
+#   -e paperless_lab_phase=admin   create the admin user in a fresh install
 #   -e paperless_lab_phase=stop    stop the stack
 #   -e paperless_lab_phase=start   start the stack
 #   -e paperless_lab_phase=down    remove the containers and keep the volumes
 #   -e paperless_lab_phase=reset   remove the containers and the volumes
 
-- name: Lab — prepare the Paperless slice
+- name: Lab — prepare the Paperless integration slice
   hosts: paperless
   become: true
   vars:
     paperless_lab_phase: old
     lab_compose_dir: "{{ paperless_install_root }}"
+    lab_compose_actions_names: [stop, start, down, reset]
   pre_tasks:
     - name: Refuse any inventory but the lab
       ansible.builtin.assert:
@@ -34,7 +37,37 @@
           down: [down]
           reset: [down, --volumes]
       changed_when: true
-      when: paperless_lab_phase != 'old'
+      when: paperless_lab_phase in lab_compose_actions_names
+
+    - name: Delete the Redis dump of the old stack
+      ansible.builtin.file:
+        path: "{{ paperless_dump_path }}"
+        state: absent
+      when: paperless_lab_phase == 'nodump'
+
+    - name: Create the admin user
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - exec
+          - -T
+          - --workdir
+          - /usr/src/paperless/src
+          - --env
+          - "DJANGO_SUPERUSER_PASSWORD={{ paperless_lab_admin_password }}"
+          - webserver
+          - python3
+          - manage.py
+          - createsuperuser
+          - --noinput
+          - --username
+          - "{{ paperless_lab_admin_user }}"
+          - --email
+          - lab@lab.test
+        chdir: "{{ lab_compose_dir }}"
+      changed_when: true
+      when: paperless_lab_phase == 'admin'
 
     - name: Prepare the old stack
       when: paperless_lab_phase == 'old'
@@ -84,7 +117,7 @@
         - name: Install a pre-consume script that does nothing
           ansible.builtin.copy:
             dest: /home/paperless/scripts/removepassword.py
-            content: "#!/bin/sh\nexit 0\n"
+            src: files/paperless_pre_consume_stub.sh
             owner: "{{ paperless_container_uid }}"
             group: "{{ paperless_container_gid }}"
             mode: "0700"

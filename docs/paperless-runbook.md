@@ -49,6 +49,8 @@ Paperless is down during these steps. A long task can make the wait take 35 minu
 Do not run it between 02:00 and 04:00, because the backup stops the same containers.
 The play refuses to stop the stack while the backup runs.
 If the drain fails, the services start again and no data changes.
+If they do not start, run `docker compose restart webserver` in `/srv/docker/paperless`.
+Do this only while the old compose file is in place.
 
 Do these steps:
 

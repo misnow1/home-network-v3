@@ -32,15 +32,20 @@ idle() {
 resume() {
   local name
   [[ "${drained}" -eq 1 ]] && return
-  echo "Drain failed. Starting the services again." >&2
+  # Start the services before any message: the reader of the output can be gone.
   for name in worker consumer scheduler webserver; do
-    service "${name}" -u || echo "Could not start svc-${name}" >&2
+    service "${name}" -u || echo "Could not start svc-${name}" >&2 || true
   done
+  echo "Drain failed. The services started again." >&2 || true
 }
 
 main() {
   local name deadline
+  # A lost connection must not stop the script before it starts the services again.
+  trap '' PIPE
   trap resume EXIT
+  # An earlier run can leave the worker down. Without it, no task can finish.
+  service worker -u
   for name in consumer scheduler webserver; do
     service "${name}" -wD -T 120000 -d
   done
@@ -56,7 +61,7 @@ main() {
 
   # SIGTERM makes Celery finish its current task before it exits.
   service worker -wD -T $((IDLE_SECONDS * 1000)) -d
-  [[ "$(cache llen celery)" == 0 ]] || {
+  [[ "$(cache llen celery)" == 0 && "$(cache hlen unacked)" == 0 ]] || {
     echo "A task arrived while the worker stopped" >&2
     exit 1
   }

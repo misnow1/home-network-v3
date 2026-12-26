@@ -151,6 +151,19 @@
         that: >-
           paperless_volume_tasks | regex_findall('mode: "(\\d+)"') == ['0700']
 
+    - name: Paperless | read the migration tasks
+      ansible.builtin.set_fact:
+        paperless_stop_tasks: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/stop.yml') }}"
+        paperless_stack_tasks: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/stack.yml') }}"
+
+    - name: Paperless | assert the migration is guarded and comes before the compose file
+      ansible.builtin.assert:
+        that:
+          - paperless_stop_tasks is search('ansible-backup.service')
+          - paperless_stop_tasks is search('paperless_discard_cache')
+          - paperless_stack_tasks.index('migrate.yml') < paperless_stack_tasks.index('docker-compose.yml.j2')
+          - paperless_stack_tasks is search('up.yml')
+
     - name: Paperless | assert the backup example still names the volumes
       ansible.builtin.assert:
         that: >-

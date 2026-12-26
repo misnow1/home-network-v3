@@ -1,6 +1,7 @@
 ---
-# The volume directories are 0700. The group of the account has people in it, and the Docker
-# volume path is traversable, so a looser mode would let them read and write the database.
+# The volume directories are 0700. The group of the account has people in it.
+# Every user can pass through the Docker volume path.
+# A looser mode would let group members read and write the database.
 - name: Paperless | Create the database and cache volumes # noqa: no-changed-when
   ansible.builtin.command:
     argv: [docker, compose, create, db, broker]

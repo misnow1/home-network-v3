@@ -1,5 +1,5 @@
 ---
-# The violations that the Paperless lab slice still has. Each names the issue that removes it.
+# The violations that the Paperless integration slice still has. Each names the issue that removes it.
 # The check fails for any other violation, and when one of these is gone.
 
 compose_hardening_expected_violations:

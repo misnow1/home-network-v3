@@ -1,0 +1,19 @@
+---
+# Set paperless_dump_format to REDIS or VALKE from the header of the dump, or to "" without a dump.
+- name: Paperless | Look for the cache dump
+  ansible.builtin.stat:
+    path: "{{ paperless_dump_path }}"
+    get_checksum: false
+  register: paperless_dump
+
+- name: Paperless | Read the header of the cache dump
+  ansible.builtin.command:
+    argv: [head, --bytes=5, "{{ paperless_dump_path }}"]
+  register: paperless_dump_header
+  changed_when: false
+  check_mode: false
+  when: paperless_dump.stat.exists
+
+- name: Paperless | Record the format of the cache dump
+  ansible.builtin.set_fact:
+    paperless_dump_format: "{{ paperless_dump_header.stdout | default('') }}"

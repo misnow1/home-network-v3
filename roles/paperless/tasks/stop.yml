@@ -22,14 +22,14 @@
       The cache holds a Redis dump, and the stack does not run, so queued tasks cannot be drained.
       Start the old stack and run the converge again. If you accept the loss of queued tasks,
       add -e paperless_discard_cache=true. See docs/paperless-runbook.md.
-  when: paperless_old_dump
+  when: paperless_dump_format == 'REDIS'
 
 - name: Paperless | Drain the task queue # noqa: no-changed-when
   ansible.builtin.script:
     cmd: paperless-drain.sh {{ paperless_install_root | quote }}
     executable: /bin/bash
   when:
-    - paperless_old_dump
+    - paperless_old_cache
     - "'broker' in paperless_running.stdout_lines"
     - "'webserver' in paperless_running.stdout_lines"
 
@@ -38,8 +38,12 @@
     argv: [docker, compose, stop, --timeout, "60"]
     chdir: "{{ paperless_install_root }}"
 
+# Redis writes a dump when it stops, so read the file again.
+- name: Paperless | Read the format of the cache dump after the stop
+  ansible.builtin.include_tasks: dump.yml
+
 - name: Paperless | Delete the Redis dump
   ansible.builtin.file:
-    path: "{{ paperless_volume_root }}/{{ paperless_compose_project }}_redisdata/_data/dump.rdb"
+    path: "{{ paperless_dump_path }}"
     state: absent
-  when: paperless_old_dump
+  when: paperless_dump_format == 'REDIS'

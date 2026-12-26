@@ -20,16 +20,19 @@
         that: inventory_dir is search('/lab')
 
     - name: Find the document that the old stack stored
-      ansible.builtin.include_tasks: tasks/paperless_lab_document.yml
+      ansible.builtin.include_tasks: tasks/paperless_lab_find.yml
       vars:
         lab_document_title: before-migration
       when: paperless_lab_old_data | bool
 
+    - name: Name the new document
+      ansible.builtin.set_fact:
+        lab_new_title: "after-converge-{{ lookup('ansible.builtin.pipe', 'date +%s') }}"
+
     - name: Store a new document
       ansible.builtin.include_tasks: tasks/paperless_lab_document.yml
       vars:
-        lab_document_title: after-converge
-      when: paperless_lab_old_data | bool
+        lab_document_title: "{{ lab_new_title }}"
 
     - name: Read the database and cache processes
       ansible.builtin.command:
@@ -57,9 +60,12 @@
         label: "{{ item.item }}"
       register: lab_status
 
-    - name: Require no effective capability
+    - name: Require no capability and no new privilege
       ansible.builtin.assert:
-        that: (item.content | b64decode) is search('CapEff:\s*0000000000000000')
+        that:
+          - (item.content | b64decode) is search('CapEff:\s*0000000000000000')
+          - (item.content | b64decode) is search('CapBnd:\s*0000000000000000')
+          - (item.content | b64decode) is search('NoNewPrivs:\s*1')
       loop: "{{ lab_status.results }}"
       loop_control:
         label: "{{ item.item.item }}"
@@ -71,14 +77,20 @@
       changed_when: false
       failed_when: lab_health.stdout != 'healthy'
 
-    - name: Recreate the cache on an empty volume
+    - name: Stop the cache
+      ansible.builtin.command:
+        argv: [docker, compose, rm, --stop, --force, broker]
+        chdir: "{{ paperless_install_root }}"
+      changed_when: true
+
+    - name: Delete the cache dump
       ansible.builtin.file:
         path: /var/lib/docker/volumes/paperless_redisdata/_data/dump.rdb
         state: absent
 
     - name: Recreate the cache container
       ansible.builtin.command:
-        argv: [docker, compose, up, --detach, --wait, --force-recreate, broker]
+        argv: [docker, compose, up, --detach, --wait, broker]
         chdir: "{{ paperless_install_root }}"
       changed_when: true
 
@@ -131,9 +143,12 @@
           - timeout
           - "5"
           - bash
-          - -c
-          - "exec 3<>/dev/tcp/{{ item.0.stdout }}/{{ item.0.item.port }}"
+          - -s
+          - --
+          - "{{ item.0.stdout }}"
+          - "{{ item.0.item.port }}"
         chdir: "{{ paperless_install_root }}"
+        stdin: "{{ lookup('ansible.builtin.file', 'files/tcp_probe.sh') }}"
       loop: "{{ lab_addresses.results | product(['webserver', 'webdav']) | list }}"
       loop_control:
         label: "{{ item.1 }} to {{ item.0.item.name }}"

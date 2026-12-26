@@ -268,6 +268,9 @@ run_paperless_integration() {
   fi
   run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=start
 
+  # The migration must also drain and delete the dump when Redis has not written one yet.
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=nodump
+
   log_info "Previewing the migration on ${LAB_HOST}"
   run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}" --check
 
@@ -292,6 +295,7 @@ run_paperless_integration() {
   log_info "Converging a fresh install on ${LAB_HOST}"
   run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=reset
   run_ansible_playbook "${ROOT}" playbooks/paperless.yml --limit "${LAB_HOST}"
+  run_ansible_playbook "${ROOT}" "${setup}" --limit "${LAB_HOST}" -e paperless_lab_phase=admin
   run_ansible_playbook "${ROOT}" "${assertions}" --limit "${LAB_HOST}" -e paperless_lab_old_data=false
 
   log_info "Destroying integration test VM ${LAB_HOST}"
