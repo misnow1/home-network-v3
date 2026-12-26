@@ -1,0 +1,47 @@
+---
+# The stack as it was before issue #96: Redis, and a database that runs as uid 999. Lab only.
+services:
+  broker:
+    image: docker.io/library/redis:8
+    volumes:
+      - redisdata:/data
+  db:
+    image: {{ paperless_db_image }}
+    volumes:
+      - dbdata:/var/lib/mysql
+    environment:
+      MARIADB_DATABASE: paperless
+      MARIADB_USER: paperless
+      MARIADB_PASSWORD: {{ paperless_db_password }}
+      MARIADB_ROOT_PASSWORD: {{ paperless_db_root_password }}
+  webserver:
+    image: {{ paperless_image }}
+    depends_on:
+      - db
+      - broker
+    ports:
+      - "{{ paperless_web_bind }}:8000"
+    volumes:
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+      - {{ paperless_consume_root }}:{{ paperless_container_consume }}
+      - trash:/usr/src/paperless/media/trash
+    environment:
+      USERMAP_UID: {{ paperless_container_uid }}
+      USERMAP_GID: {{ paperless_container_gid }}
+      PAPERLESS_ALLOWED_HOSTS: webserver
+      PAPERLESS_SECRET_KEY: {{ paperless_secret_key }}
+      PAPERLESS_CONSUMER_RECURSIVE: "true"
+      PAPERLESS_ADMIN_USER: {{ paperless_lab_admin_user }}
+      PAPERLESS_ADMIN_PASSWORD: {{ paperless_lab_admin_password }}
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBENGINE: mariadb
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_DBPASS: {{ paperless_db_password }}
+volumes:
+  data:
+  media:
+  trash:
+  dbdata:
+  redisdata:

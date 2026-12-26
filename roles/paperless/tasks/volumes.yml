@@ -1,0 +1,33 @@
+---
+# The volume directories are 0700. The group of the account has people in it.
+# Every user can pass through the Docker volume path.
+# A looser mode would let group members read and write the database.
+- name: Paperless | Create the database and cache volumes # noqa: no-changed-when
+  ansible.builtin.command:
+    argv: [docker, compose, create, db, broker]
+    chdir: "{{ paperless_install_root }}"
+  when:
+    - paperless_volumes | length < 2
+    - not ansible_check_mode
+
+- name: Paperless | Close the volume directories
+  ansible.builtin.file:
+    path: "{{ paperless_volume_root }}/{{ paperless_compose_project }}_{{ item }}/_data"
+    state: directory
+    owner: "{{ paperless_container_uid }}"
+    group: "{{ paperless_container_gid }}"
+    mode: "0700"
+  loop: [dbdata, redisdata]
+  when: not ansible_check_mode or paperless_volumes | length == 2
+  notify: Paperless recreate stack
+
+- name: Paperless | Re-own the files in the volumes
+  ansible.builtin.file:
+    path: "{{ paperless_volume_root }}/{{ item }}/_data"
+    state: directory
+    owner: "{{ paperless_container_uid }}"
+    group: "{{ paperless_container_gid }}"
+    recurse: true
+  loop: "{{ paperless_volumes }}"
+  when: paperless_reown
+  notify: Paperless recreate stack

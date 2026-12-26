@@ -22,7 +22,12 @@ paperless_default_owner: misnow1
 #     - name: ctsnow
 paperless_users: []
 
-paperless_image: ghcr.io/paperless-ngx/paperless-ngx:latest
+# Pinned images. A change of version is a deliberate change. See docs/paperless-runbook.md.
+paperless_image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
+paperless_gpt_image: docker.io/icereed/paperless-gpt:v0.31.0
+paperless_broker_image: docker.io/valkey/valkey:9.2.2-alpine
+# MariaDB cannot go back to an earlier version after a major upgrade (issue #97).
+paperless_db_image: docker.io/library/mariadb:11.8.10
 paperless_url: https://paperless.2123studios.com
 # Proxy-facing bind (VLAN 4, ADR 002) — only proxy01 reaches this.
 paperless_web_bind: "192.168.7.152:8000"
@@ -32,6 +37,13 @@ paperless_gpt_bind: "192.168.1.152:8080"
 paperless_gpt_public_url: "{{ paperless_url }}"
 paperless_gpt_allowed_cidrs:
   - 192.168.1.0/24
+
+# Lets the migration delete a Redis cache dump while the stack is stopped.
+# You lose the queued tasks in that dump. See docs/paperless-runbook.md.
+paperless_discard_cache: false
+# Where Docker keeps named volumes.
+paperless_volume_root: /var/lib/docker/volumes
+paperless_dump_path: "{{ paperless_volume_root }}/{{ paperless_compose_project }}_redisdata/_data/dump.rdb"
 
 # --- Secrets (vault) --------------------------------------------------------
 paperless_secret_key: "{{ vault_paperless_secret_key | default('') }}"
@@ -49,7 +61,7 @@ paperless_initial_passwords: "{{ vault_paperless_initial_passwords | default({})
 
 # --- WebDAV (Apache httpd + mod_dav in the stack) ---------------------------
 paperless_webdav_enabled: true
-paperless_webdav_image: docker.io/library/httpd:2.4
+paperless_webdav_image: docker.io/library/httpd:2.4.72
 paperless_webdav_fqdn: scan.home.2123studios.com
 paperless_webdav_bind: "192.168.1.152:443"
 paperless_webdav_cert_dir: /etc/letsencrypt

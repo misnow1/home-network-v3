@@ -1,16 +1,44 @@
 # {{ ansible_managed }}
-# Paperless-ngx + MariaDB + Redis + paperless-gpt + WebDAV scan endpoint.
+# Paperless-ngx + MariaDB + Valkey + paperless-gpt + WebDAV scan endpoint.
 services:
   broker:
-    image: docker.io/library/redis:8
+    image: {{ paperless_broker_image }}
     restart: unless-stopped
+    user: "{{ paperless_container_uid }}:{{ paperless_container_gid }}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     volumes:
-      - redisdata:/data
+      # nocopy: Docker must not copy the owner and mode of the image onto an empty volume.
+      - type: volume
+        source: redisdata
+        target: /data
+        volume:
+          nocopy: true
   db:
-    image: docker.io/library/mariadb:11
+    image: {{ paperless_db_image }}
     restart: unless-stopped
+    user: "{{ paperless_container_uid }}:{{ paperless_container_gid }}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backend
     volumes:
-      - dbdata:/var/lib/mysql
+      - type: volume
+        source: dbdata
+        target: /var/lib/mysql
+        volume:
+          nocopy: true
     environment:
       MARIADB_HOST: paperless
       MARIADB_DATABASE: paperless
@@ -21,8 +49,13 @@ services:
     image: {{ paperless_image }}
     restart: unless-stopped
     depends_on:
-      - db
-      - broker
+      db:
+        condition: service_started
+      broker:
+        condition: service_healthy
+    networks:
+      - default
+      - backend
     ports:
       - "{{ paperless_web_bind }}:8000"
     volumes:
@@ -41,7 +74,7 @@ services:
       PAPERLESS_DBPASS: ${PAPERLESS_DB_PASSWORD}
       PAPERLESS_DBPORT: 3306
   paperless-gpt:
-    image: icereed/paperless-gpt:latest
+    image: {{ paperless_gpt_image }}
     restart: unless-stopped
     environment:
       # The entrypoint starts as root, then drops to PUID/PGID (default 10001, which does
@@ -99,6 +132,11 @@ services:
     tmpfs:
       - /tmp
 {% endif %}
+networks:
+  default:
+  # The database and the cache join only this network. It has no route out.
+  backend:
+    internal: true
 volumes:
   data:
   media:

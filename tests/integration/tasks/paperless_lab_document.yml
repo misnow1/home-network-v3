@@ -1,0 +1,12 @@
+---
+# Drop a text file in the consume folder and wait until Paperless lists it.
+- name: Lab document | Drop the file
+  ansible.builtin.copy:
+    dest: "{{ paperless_consume_root }}/labuser/{{ lab_document_title }}.txt"
+    content: "Lab document {{ lab_document_title }} {{ lookup('ansible.builtin.pipe', 'date +%s') }}\n"
+    owner: "{{ paperless_container_uid }}"
+    group: "{{ paperless_container_gid }}"
+    mode: "0660"
+
+- name: Lab document | Wait for it
+  ansible.builtin.include_tasks: paperless_lab_find.yml

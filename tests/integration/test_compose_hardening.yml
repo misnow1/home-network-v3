@@ -30,6 +30,8 @@
           - "{{ policy_file }}"
           - --expect-rules
           - "{{ compose_hardening_expected_rules | default([]) | join(',') }}"
+          - --expect-violations
+          - "{{ compose_hardening_expected_violations | default([]) | to_json }}"
         stdin: "{{ compose_hardening_facts.stdout }}"
       delegate_to: localhost
       become: false

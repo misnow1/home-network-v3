@@ -235,7 +235,7 @@ backup_docker_volumes:
     notes: Paperless MariaDB
   - name: paperless_redisdata
     backup_class: crash_consistent
-    notes: Paperless Redis
+    notes: Paperless Valkey (cache and task queue)
   - name: paperless_data
     backup_class: crash_consistent
     notes: Paperless application data
@@ -346,6 +346,8 @@ host_firewall_edge_published_ports:
 # --- Paperless stack + scan-to-drive (playbooks/paperless.yml) ----------------
 # See docs/paperless-runbook.md. Secrets live in vault (docs/vault-schema.md).
 paperless_enabled: true
+# One-time override of the migration. See docs/paperless-runbook.md.
+# paperless_discard_cache: false
 paperless_users:           # consume/<name>/ -> documents owned by Paperless user <name>
   - name: user1
   - name: user2

@@ -1,0 +1,27 @@
+---
+# The Paperless stack on the lab hypervisor (integration slice `paperless`).
+# Every secret here is a throwaway lab value.
+
+paperless_enabled: true
+paperless_container_uid: 10003
+paperless_users:
+  - name: labuser
+paperless_default_owner: labuser
+
+paperless_web_bind: "192.168.100.21:8000"
+paperless_gpt_bind: "192.168.100.21:8080"
+paperless_webdav_bind: "192.168.100.21:443"
+paperless_url: http://192.168.100.21:8000
+paperless_manage_ufw: false
+paperless_manage_api: false
+
+paperless_secret_key: lab-secret-key-not-a-real-secret
+paperless_db_password: lab-db-password
+paperless_db_root_password: lab-db-root-password
+paperless_openai_api_key: lab-not-an-openai-key
+paperless_gpt_api_token: lab-not-a-paperless-token
+paperless_webdav_ldap_bind_password: lab-ldap-password
+
+# The admin user that the lab setup creates in Paperless.
+paperless_lab_admin_user: labadmin
+paperless_lab_admin_password: lab-admin-password

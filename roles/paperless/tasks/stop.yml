@@ -1,0 +1,60 @@
+---
+- name: Paperless | Look for a running backup
+  ansible.builtin.command:
+    argv: [systemctl, is-active, ansible-backup.service]
+  register: paperless_backup_state
+  changed_when: false
+  failed_when: paperless_backup_state.stdout in ['active', 'activating']
+
+# A restore can bring back the volumes without the compose file. Then no service runs.
+- name: Paperless | Look for the compose file
+  ansible.builtin.stat:
+    path: "{{ paperless_install_root }}/docker-compose.yml"
+  register: paperless_compose_file
+
+- name: Paperless | Find the running services
+  ansible.builtin.command:
+    argv: [docker, compose, ps, --status, running, --services]
+    chdir: "{{ paperless_install_root }}"
+  register: paperless_running
+  changed_when: false
+  when: paperless_compose_file.stat.exists
+
+- name: Paperless | Require a running stack to drain the queue
+  ansible.builtin.assert:
+    that: >-
+      (['broker', 'webserver'] | difference(paperless_running.stdout_lines | default([])) | length == 0)
+      or (paperless_discard_cache | bool)
+    fail_msg: >-
+      The cache holds a Redis dump, and the stack does not run, so queued tasks cannot be drained.
+      Start the old stack and run the converge again. If you accept the loss of queued tasks,
+      add -e paperless_discard_cache=true. See docs/paperless-runbook.md.
+  # A running Redis without a dump can hold tasks. It writes them to a dump when it stops.
+  when: >-
+    paperless_dump_format == 'REDIS'
+    or (paperless_old_cache and 'broker' in paperless_running.stdout_lines | default([]))
+
+- name: Paperless | Drain the task queue # noqa: no-changed-when
+  ansible.builtin.script:
+    cmd: paperless-drain.sh {{ paperless_install_root | quote }}
+    executable: /bin/bash
+  when:
+    - paperless_old_cache
+    - "'broker' in paperless_running.stdout_lines | default([])"
+    - "'webserver' in paperless_running.stdout_lines | default([])"
+
+- name: Paperless | Stop the stack # noqa: no-changed-when
+  ansible.builtin.command:
+    argv: [docker, compose, stop, --timeout, "60"]
+    chdir: "{{ paperless_install_root }}"
+  when: paperless_compose_file.stat.exists
+
+# Redis writes a dump when it stops, so read the file again.
+- name: Paperless | Read the format of the cache dump after the stop
+  ansible.builtin.include_tasks: dump.yml
+
+- name: Paperless | Delete the Redis dump
+  ansible.builtin.file:
+    path: "{{ paperless_dump_path }}"
+    state: absent
+  when: paperless_dump_format == 'REDIS'

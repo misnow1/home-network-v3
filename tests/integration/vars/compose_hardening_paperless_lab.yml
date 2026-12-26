@@ -1,0 +1,9 @@
+---
+# The violations that the Paperless integration slice still has. Each names the issue that removes it.
+# The check fails for any other violation, and when one of these is gone.
+
+compose_hardening_expected_violations:
+  # Issue #97: MariaDB 12.3.
+  - "shared-image paperless/db: the database is mariadb:11.8.10, not MariaDB 12.3"
+  # Issue #94: close the consume directory.
+  - "file-mode paperless: /home/paperless/consume is 2775, limit 0770"
