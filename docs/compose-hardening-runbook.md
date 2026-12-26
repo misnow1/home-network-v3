@@ -40,7 +40,7 @@ The check cannot inspect the processes of a stopped stack, so it gives a warning
 It still checks the files of that stack, and the settings of containers that exist.
 Those rules can fail. Start the stack and run the check again before you record it as clean.
 
-A healthcheck or a `docker exec` command can run as root for a moment.
+A healthcheck, a `docker exec` command or a cron job can run as root for a moment.
 If a `root-process` line does not return in a second run, such a command probably caused it.
 
 ## The rules
@@ -61,6 +61,7 @@ If a `root-process` line does not return in a second run, such a command probabl
 
 The check reads the mode bits of each path. It does not read POSIX ACL entries.
 It finds world-writable files only below the private directories.
+It does not read the crontabs of a permitted cron service.
 
 ## Add a stack or an exception
 
