@@ -135,12 +135,15 @@
             - {path: /home/paperless, mode: "0750"}
             - {path: "{{ paperless_consume_root }}", mode: "2775"}
             - {path: "{{ paperless_consume_root }}/labuser", mode: "2770"}
-            - {path: /home/paperless/consume-staging, mode: "0755"}
-            - {path: /home/paperless/export, mode: "0755"}
-            - {path: /home/paperless/scripts, mode: "0755"}
-            - {path: /home/paperless/gpt, mode: "0755"}
-            - {path: /home/paperless/gpt/hocr, mode: "0755"}
-            - {path: /home/paperless/gpt/pdf, mode: "0755"}
+
+        - name: Create the private directories with an open mode
+          ansible.builtin.file:
+            path: "{{ paperless_home }}/{{ item }}"
+            state: directory
+            owner: "{{ paperless_container_uid }}"
+            group: "{{ paperless_container_gid }}"
+            mode: "0755"
+          loop: "{{ paperless_private_dirs }}"
 
         - name: Install a pre-consume script that does nothing
           ansible.builtin.copy:

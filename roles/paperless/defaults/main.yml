@@ -11,6 +11,7 @@ paperless_home: /home/paperless
 # Directories below paperless_home that only the Paperless account can open.
 paperless_private_dirs:
   - consume-staging
+  - data
   - export
   - scripts
   - gpt

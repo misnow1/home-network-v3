@@ -40,11 +40,13 @@ Other users get no access.
 | `.` | 0750 | Can read it |
 | `consume` | 2750 | Can list it and enter their own user folder |
 | `consume/<user>` | 2770 | No access. ACL entries give access to `<user>` and the account |
-| `consume-staging`, `export`, `scripts`, `gpt`, `gpt/hocr`, `gpt/pdf` | 0700 | No access |
+| `consume-staging`, `data`, `export`, `scripts`, `gpt`, `gpt/hocr`, `gpt/pdf` | 0700 | No access |
 
 Send each scan to a user folder. You cannot write to the root of the share.
+Only the Paperless account can put a file in the root. That file goes to `paperless_default_owner`.
 `playbooks/paperless.yml` and the `[paperless]` share in `playbooks/fileserver.yml` set the same owner and mode on `consume`.
 In `fileserver_shares`, set `manage_path` to owner `"10003"`, group `g-paperless` and mode `"2750"`.
+Do this before you converge the file server. An old value opens `consume` again.
 
 ### Remove the ACL entries of the old uid
 

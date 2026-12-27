@@ -132,14 +132,17 @@
       changed_when: false
       failed_when: lab_member.rc == 0
 
+    - name: List the private directories
+      ansible.builtin.set_fact:
+        lab_private_dirs: "{{ [paperless_home ~ '/'] | product(paperless_private_dirs) | map('join') | list }}"
+
     - name: Read the consume and private directories
       ansible.builtin.stat:
         path: "{{ item.path }}"
       loop: >-
         {{ [{'path': paperless_home, 'mode': '0750'},
             {'path': paperless_consume_root, 'mode': '2750'}]
-           + [paperless_home ~ '/'] | product(paperless_private_dirs) | map('join')
-             | map('community.general.dict_kv', 'path') | map('combine', {'mode': '0700'}) | list }}
+           + lab_private_dirs | map('community.general.dict_kv', 'path') | map('combine', {'mode': '0700'}) | list }}
       loop_control:
         label: "{{ item.path }}"
       register: lab_dirs
@@ -169,13 +172,13 @@
         argv: [runuser, -u, labmember, --, ls, "{{ paperless_consume_root }}"]
       changed_when: false
 
-    - name: Try to read and write more than that as the member
+    - name: Try to write to the consume root and to open closed directories as the member
       ansible.builtin.command:
         argv: "{{ ['runuser', '-u', 'labmember', '--'] + item }}"
       loop: >-
         {{ [['touch', paperless_consume_root ~ '/member.txt'],
             ['ls', paperless_consume_root ~ '/labuser']]
-           + ['ls'] | product([paperless_home ~ '/'] | product(paperless_private_dirs) | map('join')) | list }}
+           + ['ls'] | product(lab_private_dirs) | list }}
       register: lab_member_denied
       changed_when: false
       failed_when: lab_member_denied.rc == 0
@@ -227,7 +230,9 @@
           root: "{{ paperless_consume_root }}"
         # Apache writes as the Paperless account, through its own mount.
         - name: webdav
-          argv: [docker, compose, exec, -T, --user, "10003:10003", webdav, tee]
+          argv: >-
+            {{ ['docker', 'compose', 'exec', '-T', '--user', paperless_container_uid ~ ':' ~ paperless_container_gid,
+                'webdav', 'tee'] }}
           root: /dav
       loop_control:
         loop_var: lab_scan

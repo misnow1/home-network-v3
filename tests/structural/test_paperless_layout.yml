@@ -195,6 +195,14 @@
           - (paperless_dir_tasks | selectattr('name', 'equalto', 'Paperless | Private directories')
              | first)['ansible.builtin.file'].mode == '0700'
 
+    - name: Paperless | assert each user folder is closed to the group
+      ansible.builtin.assert:
+        that:
+          - (paperless_dir_tasks | selectattr('name', 'equalto', 'Paperless | Per-user consume directory')
+             | first)['ansible.builtin.file'].mode == '2770'
+          - (paperless_dir_tasks | selectattr('name', 'equalto', 'Paperless | No group access to per-user directories')
+             | first)['ansible.posix.acl'].permissions == '---'
+
     - name: Paperless | assert the file server sets the same consume directory as the role
       ansible.builtin.assert:
         that:
