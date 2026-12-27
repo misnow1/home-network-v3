@@ -6,10 +6,25 @@ paperless_enabled: false
 paperless_install_root: /srv/docker/paperless
 paperless_compose_project: paperless
 
+# Home of the Paperless account. Other users get no access to it.
+paperless_home: /home/paperless
+# Directories below paperless_home that only the Paperless account can open.
+paperless_private_dirs:
+  - consume-staging
+  - data
+  - export
+  - scripts
+  - gpt
+  - gpt/hocr
+  - gpt/pdf
+
 # Host consume directory (also exported as the SMB [paperless] share).
-paperless_consume_root: /home/paperless/consume
+paperless_consume_root: "{{ paperless_home }}/consume"
+# Members of paperless_consume_group can list it and enter their own user folder.
+# The share in the file server settings must use the same owner, group and mode.
+paperless_consume_mode: "2750"
 paperless_container_consume: /usr/src/paperless/consume
-paperless_container_uid: 1001
+paperless_container_uid: 10003
 paperless_container_gid: 10003
 paperless_consume_group: g-paperless
 

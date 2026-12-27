@@ -132,6 +132,112 @@
       changed_when: false
       failed_when: lab_member.rc == 0
 
+    - name: List the private directories
+      ansible.builtin.set_fact:
+        lab_private_dirs: "{{ [paperless_home ~ '/'] | product(paperless_private_dirs) | map('join') | list }}"
+
+    - name: Read the consume and private directories
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop: >-
+        {{ [{'path': paperless_home, 'mode': '0750'},
+            {'path': paperless_consume_root, 'mode': '2750'}]
+           + lab_private_dirs | map('community.general.dict_kv', 'path') | map('combine', {'mode': '0700'}) | list }}
+      loop_control:
+        label: "{{ item.path }}"
+      register: lab_dirs
+
+    - name: Require the owner and mode of each directory
+      ansible.builtin.assert:
+        that:
+          - item.stat.mode == item.item.mode
+          - item.stat.uid == 10003
+          - item.stat.gid == 10003
+      loop: "{{ lab_dirs.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Try to list the directories as a user outside the group
+      ansible.builtin.command:
+        argv: [runuser, -u, labother, --, ls, "{{ item.item.path }}"]
+      loop: "{{ lab_dirs.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+      register: lab_outsider
+      changed_when: false
+      failed_when: lab_outsider.rc == 0
+
+    - name: List the consume directory as a member of the group
+      ansible.builtin.command:
+        argv: [runuser, -u, labmember, --, ls, "{{ paperless_consume_root }}"]
+      changed_when: false
+
+    - name: Try to write to the consume root and to open closed directories as the member
+      ansible.builtin.command:
+        argv: "{{ ['runuser', '-u', 'labmember', '--'] + item }}"
+      loop: >-
+        {{ [['touch', paperless_consume_root ~ '/member.txt'],
+            ['ls', paperless_consume_root ~ '/labuser']]
+           + ['ls'] | product(lab_private_dirs) | list }}
+      register: lab_member_denied
+      changed_when: false
+      failed_when: lab_member_denied.rc == 0
+
+    # The role creates the users and the Consume owner mapping, as it does in production.
+    - name: Get an API token for the admin user
+      ansible.builtin.uri:
+        url: "http://{{ paperless_web_bind }}/api/token/"
+        method: POST
+        headers: {Host: webserver}
+        body_format: form-urlencoded
+        body:
+          username: "{{ paperless_lab_admin_user }}"
+          password: "{{ paperless_lab_admin_password }}"
+        return_content: true
+      register: lab_token
+      until: lab_token.status == 200
+      retries: 30
+      delay: 10
+
+    - name: Set up the users and the Consume owner mapping
+      ansible.builtin.include_role:
+        name: paperless
+        tasks_from: api.yml
+      vars:
+        paperless_admin_token: "{{ lab_token.json.token }}"
+
+    - name: Read the Paperless id of the lab user
+      ansible.builtin.uri:
+        url: "http://{{ paperless_web_bind }}/api/users/?username__iexact=labuser"
+        url_username: "{{ paperless_lab_admin_user }}"
+        url_password: "{{ paperless_lab_admin_password }}"
+        force_basic_auth: true
+        headers: {Host: webserver}
+        return_content: true
+      register: lab_owner
+
+    - name: Name the scans
+      ansible.builtin.set_fact:
+        lab_scan_id: "{{ lookup('ansible.builtin.pipe', 'date +%s') }}"
+
+    # The lab has no AD. Each write uses the identity and the path of the real protocol.
+    - name: Store a scan and require the owner from the user folder
+      ansible.builtin.include_tasks: tasks/paperless_lab_scan.yml
+      loop:
+        # smbd writes as the user.
+        - name: smb
+          argv: [runuser, -u, labuser, --, tee]
+          root: "{{ paperless_consume_root }}"
+        # Apache writes as the Paperless account, through its own mount.
+        - name: webdav
+          argv: >-
+            {{ ['docker', 'compose', 'exec', '-T', '--user', paperless_container_uid ~ ':' ~ paperless_container_gid,
+                'webdav', 'tee'] }}
+          root: /dav
+      loop_control:
+        loop_var: lab_scan
+        label: "{{ lab_scan.name }}"
+
     - name: Read the addresses of the database and the cache
       ansible.builtin.command:
         argv:

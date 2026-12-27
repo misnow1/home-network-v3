@@ -14,8 +14,8 @@ See also: [fileserver-runbook.md](fileserver-runbook.md), [certbot-runbook.md](c
 |---|---|
 | Stack | Compose project `paperless` — webserver, MariaDB, Valkey, paperless-gpt, `webdav` |
 | Volumes | `paperless_{data,media,trash,dbdata,redisdata}` (names preserved; already in backup vars) |
-| Consume | `/home/paperless/consume/<user>/` → owner `<user>`; root → `paperless_default_owner` |
-| Isolation | Dir `<user>:g-paperless` `2700` + ACL for the container uid (10003 on kif); WebDAV `Require ldap-user` per path |
+| Consume | A file in `/home/paperless/consume/<user>/` gets the Paperless owner `<user>` |
+| Isolation | POSIX ACLs on each user folder. WebDAV uses `Require ldap-user` for each path |
 | WebDAV | Apache httpd + mod_dav, LDAPS bind as the user (`ldap.home`), TLS cert for `scan.home` |
 | Reachability | UFW on `br0`: 443 from LAN + SD-WAN CIDRs only; 8080 (paperless-gpt) LAN only; 8000 stays on VLAN 4 for proxy01 |
 
@@ -29,6 +29,35 @@ The database and cache run as the Paperless account, with no capabilities
 ([ADR 005](adr/005-stack-account.md)). Their volume directories are 0700.
 They join only the internal `backend` network. The web server joins `backend` and the default network.
 The other services cannot reach the database or the cache.
+
+## Directories and access
+
+The Paperless account (uid 10003) owns these directories. The group is `g-paperless`.
+Other users get no access.
+
+| Directory below `/home/paperless` | Mode | Members of `g-paperless` |
+|---|---|---|
+| `.` | 0750 | Can read it |
+| `consume` | 2750 | Can list it and enter their own user folder |
+| `consume/<user>` | 2770 | No access. ACL entries give access to `<user>` and the account |
+| `consume-staging`, `data`, `export`, `scripts`, `gpt`, `gpt/hocr`, `gpt/pdf` | 0700 | No access |
+
+Send each scan to a user folder. You cannot write to the root of the share.
+Only the Paperless account can put a file in the root. That file goes to `paperless_default_owner`.
+`playbooks/paperless.yml` and the `[paperless]` share in `playbooks/fileserver.yml` set the same owner and mode on `consume`.
+In `fileserver_shares`, set `manage_path` to owner `"10003"`, group `g-paperless` and mode `"2750"`.
+Do this before you converge the file server. An old value opens `consume` again.
+
+### Remove the ACL entries of the old uid
+
+Earlier versions of the role gave uid 1001 access to the user folders. No account has this uid now.
+Do this step one time:
+
+```bash
+sudo find /home/paperless/consume -mindepth 1 -type d -exec setfacl -x u:1001,d:u:1001 {} +
+sudo find /home/paperless/consume -mindepth 2 -type f -exec setfacl -x u:1001 {} +
+sudo getfacl -Rn /home/paperless/consume | grep ':1001:'   # no output
+```
 
 ## Image versions
 
@@ -172,8 +201,8 @@ ss -tlnp | grep -E ':(443|8080|8000)\b'
 curl -u ctsnow -T t.pdf https://scan.home.2123studios.com/ctsnow/    # 201
 curl -u ctsnow -T t.pdf https://scan.home.2123studios.com/fgoodwin/  # 401
 ```
-Drop a PDF in `consume/ctsnow/`, in the root, and via WebDAV; confirm owners `ctsnow`, the
-default owner, `ctsnow`. From a remote-site host the cert must validate; from the Internet
+Scan one PDF through SMB and one through WebDAV to the folder of `ctsnow`.
+Confirm that Paperless gives both the owner `ctsnow`. From a remote-site host the cert must validate; from the Internet
 the port must not answer.
 
 The `webdav` workers must not run as root. After a converge, the parent `httpd` process is

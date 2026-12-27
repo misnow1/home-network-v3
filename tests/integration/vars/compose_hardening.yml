@@ -50,8 +50,9 @@ compose_hardening_policy:
         - /etc/letsencrypt/archive/scan.home.2123studios.com
       private_paths:
         - {path: /home/paperless, max_mode: "0750"}
-        - {path: /home/paperless/consume, max_mode: "0770"}
+        - {path: /home/paperless/consume, max_mode: "0750"}
         - {path: /home/paperless/consume-staging, max_mode: "0700"}
+        - {path: /home/paperless/data, max_mode: "0700"}
         - {path: /home/paperless/export, max_mode: "0700"}
         - {path: /home/paperless/scripts, max_mode: "0700"}
         - {path: /home/paperless/gpt, max_mode: "0700"}

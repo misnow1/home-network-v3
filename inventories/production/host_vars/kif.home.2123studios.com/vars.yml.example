@@ -94,14 +94,15 @@ fileserver_shares:
       - "@g-paperless"
     write_list:
       - "@g-paperless"
-    # Per-user subdirectories (0700) are owned by their user; hide the rest.
+    # Each user can open only their own user folder. Hide the others.
     extra_options:
       hide unreadable: "yes"
     manage_path:
+      # The same owner and mode as roles/paperless sets.
       path: /home/paperless/consume
-      owner: root
+      owner: "10003"
       group: g-paperless
-      mode: "2775"
+      mode: "2750"
 
 # Kerberos NFS exports for Linux clients — playbooks/nfs-server.yml (ROADMAP 15+).
 # Capture /etc/exports before first converge if migrating from hand-maintained config.
