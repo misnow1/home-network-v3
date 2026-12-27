@@ -266,7 +266,7 @@ so it must never be left unowned.
 | Symptom | Check |
 |---|---|
 | `getent passwd <user>` empty | RFC2307 attributes missing in AD |
-| Scanner reports 404 for a folder that exists | The log shows `GET` with 404. Converge the role: `httpd.conf` must load `mod_autoindex` and set `Options Indexes` |
+| Scanner reports 404 for a folder that exists | The log shows `GET` with 404. Converge `playbooks/paperless.yml`: `httpd.conf` must load `mod_autoindex` and set `Options Indexes` |
 | WebDAV 401 for a valid user | `docker compose logs webdav`; LDAPS reachable; user in `paperless_users` and in the AD group; bind password and `paperless_webdav_ldap_group_dn` correct |
 | File stays in consume | container UID ACL (`getfacl consume/<user>`); `docker compose logs webserver` |
 | Wrong owner | workflow order — per-user workflows (order ≥ 10) must follow the default (0) |
