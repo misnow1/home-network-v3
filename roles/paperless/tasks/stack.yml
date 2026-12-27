@@ -23,6 +23,30 @@
     mode: "0644"
   notify: Paperless recreate stack
 
+# Before the settings file, which names pre-consume.sh.
+- name: Paperless | Pre-consume scripts
+  ansible.builtin.copy:
+    src: "scripts/{{ item }}"
+    dest: "{{ paperless_home }}/scripts/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - pre-consume.sh
+    - removepassword.py
+    - remove-blank-pages.sh
+
+# With an empty list, this creates a missing file and keeps a file that exists.
+- name: Paperless | PDF passwords
+  ansible.builtin.copy:
+    content: "{{ paperless_pdf_passwords | join('\n') }}\n"
+    dest: "{{ paperless_home }}/scripts/passwords.txt"
+    owner: "{{ paperless_container_uid }}"
+    group: "{{ paperless_consume_group }}"
+    mode: "0600"
+    force: "{{ paperless_pdf_passwords | length > 0 }}"
+  no_log: true
+
 - name: Paperless | docker-compose.env (Paperless settings)
   ansible.builtin.template:
     src: docker-compose.env.j2

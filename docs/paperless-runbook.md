@@ -185,6 +185,23 @@ database, so change them inside MariaDB **and** in the vault. Use `openssl rand 
    the Paperless user does not exist.
 3. Re-run the playbook (creates dir + ACL, Paperless user, owner workflow, WebDAV `<Location>`).
 
+## Pre-consume scripts
+
+Paperless runs `pre-consume.sh` before it imports a file.
+The role copies the scripts from `roles/paperless/files/scripts/` to `/home/paperless/scripts/`.
+A converge replaces edits that you make on the host.
+[Issue #111](https://github.com/misnow1/home-network-v3/issues/111) moves the scripts to their own repository.
+
+| Script | Function |
+|---|---|
+| `removepassword.py` | Decrypts a PDF and copies its PDF attachments to `consume` |
+| `remove-blank-pages.sh` | Removes pages that have little ink |
+
+Paperless keeps the edited file as the original. You cannot get a removed page back from Paperless.
+
+Set the PDF passwords in `vault_paperless_pdf_passwords`. The role writes them to `passwords.txt`.
+When the list is empty, the role does not change a file that exists.
+
 ## Scanner settings
 
 | Protocol | Settings |
