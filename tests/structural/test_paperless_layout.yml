@@ -62,7 +62,7 @@
     - name: Paperless | assert the role installs the configured pre-consume script
       ansible.builtin.assert:
         that:
-          - "'\nPAPERLESS_PRE_CONSUME_SCRIPT=/usr/src/paperless/scripts/pre-consume.sh\n' in env"
+          - env is search('(?m)^PAPERLESS_PRE_CONSUME_SCRIPT=/usr/src/paperless/scripts/pre-consume[.]sh$')
           - pre_consume_files.results | map(attribute='stat.executable') | list == [true, true, true]
           - copy_task.loop == ['pre-consume.sh', 'removepassword.py', 'remove-blank-pages.sh']
           - password_task.no_log
