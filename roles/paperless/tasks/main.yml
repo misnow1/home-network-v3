@@ -22,6 +22,7 @@
   ansible.builtin.assert:
     that:
       - paperless_pdf_passwords is sequence and paperless_pdf_passwords is not string
+      - paperless_pdf_passwords is not mapping
       - paperless_pdf_passwords | reject('string') | list | length == 0
     fail_msg: vault_paperless_pdf_passwords must be a list of quoted strings. See docs/vault-schema.md.
   when: paperless_enabled | bool
