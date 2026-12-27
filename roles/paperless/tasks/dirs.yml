@@ -5,13 +5,31 @@
 #   - the user themself (SMB / WebDAV writes land here)
 #   - the container UID (Paperless consumes and deletes)
 # and nothing for the group (g-paperless members cannot read each other's scans).
+# Members of the group can list the consume root, but cannot write to it.
+- name: Paperless | Home directory
+  ansible.builtin.file:
+    path: "{{ paperless_home }}"
+    state: directory
+    owner: "{{ paperless_container_uid }}"
+    group: "{{ paperless_consume_group }}"
+    mode: "0750"
+
+- name: Paperless | Private directories
+  ansible.builtin.file:
+    path: "{{ paperless_home }}/{{ item }}"
+    state: directory
+    owner: "{{ paperless_container_uid }}"
+    group: "{{ paperless_consume_group }}"
+    mode: "0700"
+  loop: "{{ paperless_private_dirs }}"
+
 - name: Paperless | Consume root
   ansible.builtin.file:
     path: "{{ paperless_consume_root }}"
     state: directory
     owner: "{{ paperless_container_uid }}"
     group: "{{ paperless_consume_group }}"
-    mode: "2775"
+    mode: "{{ paperless_consume_mode }}"
 
 - name: Paperless | Per-user consume directory
   ansible.builtin.file:

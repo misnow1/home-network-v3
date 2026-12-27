@@ -209,7 +209,7 @@ Each `fileserver.yml` converge on a RAID host sends a mdadm test email (`TestMes
 
 ## `[paperless]` per-user layout
 
-`consume/<username>/` is owned by that user (mode `2700`, group `g-paperless`) with a
-POSIX ACL granting the Paperless container UID access, so group members cannot read each
-other's pending scans. `hide unreadable = yes` hides other users' directories. Provisioned
-by `roles/paperless` — see [paperless-runbook.md](paperless-runbook.md).
+The Paperless account owns `consume/` and each `consume/<username>/`. POSIX ACL entries give each user
+access to their own folder, so group members cannot read each other's pending scans.
+Group members cannot write to the root of the share. `hide unreadable = yes` hides other users' directories.
+Provisioned by `roles/paperless` — see [paperless-runbook.md](paperless-runbook.md).

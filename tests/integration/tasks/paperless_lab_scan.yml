@@ -1,0 +1,19 @@
+---
+# Write a file into the user folder of labuser and require that labuser owns the document.
+- name: Lab scan | Name the document
+  ansible.builtin.set_fact:
+    lab_document_title: "scan-{{ lab_scan.name }}-{{ lab_scan_id }}"
+
+- name: Lab scan | Write the file
+  ansible.builtin.command:
+    argv: "{{ lab_scan.argv + [lab_scan.root ~ '/labuser/' ~ lab_document_title ~ '.txt'] }}"
+    chdir: "{{ paperless_install_root }}"
+    stdin: "Lab document {{ lab_document_title }}"
+  changed_when: true
+
+- name: Lab scan | Wait for the document
+  ansible.builtin.include_tasks: paperless_lab_find.yml
+
+- name: Lab scan | Require the owner
+  ansible.builtin.assert:
+    that: lab_document.json.results[0].owner == lab_owner.json.results[0].id

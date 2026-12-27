@@ -170,3 +170,44 @@
         that: >-
           paperless_backup_example is search('- name: paperless_' ~ item ~ '\n')
       loop: [dbdata, redisdata]
+
+    - name: Paperless | read the role defaults as variables
+      ansible.builtin.include_vars:
+        file: "{{ role_dir }}/defaults/main.yml"
+
+    - name: Paperless | read the Paperless share and the Hardening check rules
+      ansible.builtin.set_fact:
+        paperless_share: >-
+          {{ (paperless_backup_example | from_yaml).fileserver_shares
+             | selectattr('name', 'equalto', 'paperless') | first }}
+        paperless_private_paths: >-
+          {{ (lookup('ansible.builtin.file', repo_root ~ '/tests/integration/vars/compose_hardening.yml')
+              | from_yaml).compose_hardening_policy.stacks.paperless.private_paths }}
+        paperless_dir_tasks: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/dirs.yml') | from_yaml }}"
+
+    - name: Paperless | assert the default account and the directory modes
+      ansible.builtin.assert:
+        that:
+          - paperless_container_uid | int == 10003
+          - paperless_consume_mode == '2750'
+          - (paperless_dir_tasks | selectattr('name', 'equalto', 'Paperless | Home directory')
+             | first)['ansible.builtin.file'].mode == '0750'
+          - (paperless_dir_tasks | selectattr('name', 'equalto', 'Paperless | Private directories')
+             | first)['ansible.builtin.file'].mode == '0700'
+
+    - name: Paperless | assert the file server sets the same consume directory as the role
+      ansible.builtin.assert:
+        that:
+          - paperless_share.path == paperless_consume_root
+          - paperless_share.manage_path.path == paperless_consume_root
+          - paperless_share.manage_path.owner == paperless_container_uid | string
+          - paperless_share.manage_path.group == paperless_consume_group
+          - paperless_share.manage_path.mode == paperless_consume_mode
+
+    - name: Paperless | assert the role manages each private path of the Hardening check
+      ansible.builtin.assert:
+        that: >-
+          paperless_private_paths | map(attribute='path') | select('match', paperless_home ~ '(/|$)')
+          | difference([paperless_home, paperless_consume_root]
+                       + [paperless_home ~ '/'] | product(paperless_private_dirs) | map('join') | list)
+          | length == 0

@@ -61,10 +61,10 @@ services:
     volumes:
       - data:/usr/src/paperless/data
       - media:/usr/src/paperless/media
-      - /home/paperless/export:/usr/src/paperless/export
+      - {{ paperless_home }}/export:/usr/src/paperless/export
       - {{ paperless_consume_root }}:{{ paperless_container_consume }}
       - trash:/usr/src/paperless/media/trash
-      - /home/paperless/scripts:/usr/src/paperless/scripts
+      - {{ paperless_home }}/scripts:/usr/src/paperless/scripts
     env_file: docker-compose.env
     environment:
       PAPERLESS_REDIS: redis://broker:6379
@@ -109,8 +109,8 @@ services:
       LOG_LEVEL: "info"
     volumes:
       - ./prompts:/app/prompts
-      - /home/paperless/gpt/hocr:/app/hocr
-      - /home/paperless/gpt/pdf:/app/pdf
+      - {{ paperless_home }}/gpt/hocr:/app/hocr
+      - {{ paperless_home }}/gpt/pdf:/app/pdf
     ports:
       - "{{ paperless_gpt_bind }}:8080"
     depends_on:

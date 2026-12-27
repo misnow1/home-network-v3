@@ -115,7 +115,15 @@
           loop:
             - {name: paperless, uid: "{{ paperless_container_uid }}"}
             - {name: labuser, uid: 10020}
+            - {name: labmember, uid: 10021}
 
+        - name: Create an account outside the Paperless group
+          ansible.builtin.user:
+            name: labother
+            uid: 10022
+            create_home: false
+
+        # The converge must close the private directories.
         - name: Create the Paperless directories
           ansible.builtin.file:
             path: "{{ item.path }}"
@@ -127,12 +135,12 @@
             - {path: /home/paperless, mode: "0750"}
             - {path: "{{ paperless_consume_root }}", mode: "2775"}
             - {path: "{{ paperless_consume_root }}/labuser", mode: "2770"}
-            - {path: /home/paperless/consume-staging, mode: "0700"}
-            - {path: /home/paperless/export, mode: "0700"}
-            - {path: /home/paperless/scripts, mode: "0700"}
-            - {path: /home/paperless/gpt, mode: "0700"}
-            - {path: /home/paperless/gpt/hocr, mode: "0700"}
-            - {path: /home/paperless/gpt/pdf, mode: "0700"}
+            - {path: /home/paperless/consume-staging, mode: "0755"}
+            - {path: /home/paperless/export, mode: "0755"}
+            - {path: /home/paperless/scripts, mode: "0755"}
+            - {path: /home/paperless/gpt, mode: "0755"}
+            - {path: /home/paperless/gpt/hocr, mode: "0755"}
+            - {path: /home/paperless/gpt/pdf, mode: "0755"}
 
         - name: Install a pre-consume script that does nothing
           ansible.builtin.copy:
