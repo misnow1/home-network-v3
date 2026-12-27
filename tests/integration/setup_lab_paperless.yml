@@ -145,14 +145,6 @@
             mode: "0755"
           loop: "{{ paperless_private_dirs }}"
 
-        - name: Install a pre-consume script that does nothing
-          ansible.builtin.copy:
-            dest: /home/paperless/scripts/removepassword.py
-            src: files/paperless_pre_consume_stub.sh
-            owner: "{{ paperless_container_uid }}"
-            group: "{{ paperless_container_gid }}"
-            mode: "0700"
-
         - name: Create the certificate directories
           ansible.builtin.file:
             path: "{{ paperless_webdav_cert_dir }}/{{ item }}/{{ paperless_webdav_cert_name }}"

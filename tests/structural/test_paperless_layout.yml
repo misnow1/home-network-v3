@@ -53,14 +53,26 @@
       vars:
         httpd: "{{ lookup('ansible.builtin.file', role_dir ~ '/templates/httpd.conf.j2') }}"
 
-    - name: Paperless | assert the role deploys the configured pre-consume script
-      ansible.builtin.shell: |
-        grep -qx 'PAPERLESS_PRE_CONSUME_SCRIPT=/usr/src/paperless/scripts/pre-consume.sh' "{{ role_dir }}/templates/docker-compose.env.j2"
-        test -x "{{ role_dir }}/files/scripts/pre-consume.sh"
-        grep -q 'src: "scripts/{{ '{{' }} item {{ '}}' }}"' "{{ role_dir }}/tasks/stack.yml"
-      args:
-        executable: /bin/bash
-      changed_when: false
+    - name: Paperless | read the pre-consume script modes
+      ansible.builtin.stat:
+        path: "{{ role_dir }}/files/scripts/{{ item }}"
+      loop: [pre-consume.sh, removepassword.py, remove-blank-pages.sh]
+      register: pre_consume_files
+
+    - name: Paperless | assert the role installs the configured pre-consume script
+      ansible.builtin.assert:
+        that:
+          - "'\nPAPERLESS_PRE_CONSUME_SCRIPT=/usr/src/paperless/scripts/pre-consume.sh\n' in env"
+          - pre_consume_files.results | map(attribute='stat.executable') | list == [true, true, true]
+          - copy_task.loop == ['pre-consume.sh', 'removepassword.py', 'remove-blank-pages.sh']
+          - password_task.no_log
+          - password_task['ansible.builtin.copy'].mode == '0600'
+          - "'length > 0' in password_task['ansible.builtin.copy'].force"
+      vars:
+        env: "{{ lookup('ansible.builtin.file', role_dir ~ '/templates/docker-compose.env.j2') }}"
+        stack: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/stack.yml') | from_yaml }}"
+        copy_task: "{{ stack | selectattr('name', 'eq', 'Paperless | Pre-consume scripts') | first }}"
+        password_task: "{{ stack | selectattr('name', 'eq', 'Paperless | PDF passwords') | first }}"
 
     - name: Paperless | assert WebDAV firewall is scoped by source CIDR
       ansible.builtin.shell: |

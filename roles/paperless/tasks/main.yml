@@ -17,6 +17,15 @@
   when: paperless_enabled | bool
   no_log: true
 
+# A plain string writes one character per line. An unquoted number can change, as in 02140.
+- name: Paperless | Validate the PDF passwords
+  ansible.builtin.assert:
+    that:
+      - paperless_pdf_passwords is sequence and paperless_pdf_passwords is not string
+      - paperless_pdf_passwords | reject('string') | list | length == 0
+    fail_msg: vault_paperless_pdf_passwords must be a list of quoted strings. See docs/vault-schema.md.
+  when: paperless_enabled | bool
+
 - name: Paperless | Per-user consume directories
   ansible.builtin.include_tasks: dirs.yml
   when: paperless_enabled | bool
