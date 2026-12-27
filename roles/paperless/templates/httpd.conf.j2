@@ -71,7 +71,7 @@ LimitRequestBody 0
     Require ldap-group {{ paperless_webdav_ldap_group_dn }}
     Require ldap-user {{ paperless_users | map(attribute='name') | join(' ') }}
   </RequireAll>
-  # Read-only at the root (PROPFIND/OPTIONS); writes happen inside a user's directory.
+  # Read-only at the root (GET/HEAD/OPTIONS/PROPFIND); writes happen inside a user's directory.
   <LimitExcept GET HEAD OPTIONS PROPFIND>
     Require all denied
   </LimitExcept>
