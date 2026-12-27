@@ -71,6 +71,8 @@ paperless_openai_api_key: "{{ vault_paperless_openai_api_key | default('') }}"
 paperless_gpt_api_token: "{{ vault_paperless_gpt_api_token | default('') }}"
 # Admin token Ansible uses for the REST API (users + workflows).
 paperless_admin_token: "{{ vault_paperless_admin_token | default('') }}"
+# Passwords that removepassword.py tries on an encrypted PDF.
+paperless_pdf_passwords: "{{ vault_paperless_pdf_passwords | default([]) }}"
 # Initial passwords for Paperless users that do not exist yet: {username: password}.
 paperless_initial_passwords: "{{ vault_paperless_initial_passwords | default({}) }}"
 

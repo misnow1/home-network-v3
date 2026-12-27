@@ -55,6 +55,15 @@
         executable: /bin/bash
       changed_when: false
 
+    - name: Paperless | assert the role deploys the configured pre-consume script
+      ansible.builtin.shell: |
+        grep -qx 'PAPERLESS_PRE_CONSUME_SCRIPT=/usr/src/paperless/scripts/pre-consume.sh' "{{ role_dir }}/templates/docker-compose.env.j2"
+        test -x "{{ role_dir }}/files/scripts/pre-consume.sh"
+        grep -q 'src: "scripts/{{ '{{' }} item {{ '}}' }}"' "{{ role_dir }}/tasks/stack.yml"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
     - name: Paperless | assert WebDAV firewall is scoped by source CIDR
       ansible.builtin.shell: |
         grep -q 'src: "{{ '{{' }} item {{ '}}' }}"' "{{ role_dir }}/tasks/firewall.yml"
