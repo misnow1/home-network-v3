@@ -22,6 +22,7 @@ LoadModule socache_shmcb_module modules/mod_socache_shmcb.so
 LoadModule ssl_module modules/mod_ssl.so
 LoadModule dav_module modules/mod_dav.so
 LoadModule dav_fs_module modules/mod_dav_fs.so
+LoadModule autoindex_module modules/mod_autoindex.so
 LoadModule alias_module modules/mod_alias.so
 LoadModule log_config_module modules/mod_log_config.so
 LoadModule unixd_module modules/mod_unixd.so
@@ -51,7 +52,8 @@ LimitRequestBody 0
 
 <Directory "/dav">
   Dav On
-  Options None
+  # Some scanners test the folder with GET. Without a listing, Apache answers 404.
+  Options Indexes
   AllowOverride None
 </Directory>
 
@@ -69,7 +71,7 @@ LimitRequestBody 0
     Require ldap-group {{ paperless_webdav_ldap_group_dn }}
     Require ldap-user {{ paperless_users | map(attribute='name') | join(' ') }}
   </RequireAll>
-  # Read-only at the root (PROPFIND/OPTIONS); writes happen inside a user's directory.
+  # Read-only at the root (GET/HEAD/OPTIONS/PROPFIND); writes happen inside a user's directory.
   <LimitExcept GET HEAD OPTIONS PROPFIND>
     Require all denied
   </LimitExcept>

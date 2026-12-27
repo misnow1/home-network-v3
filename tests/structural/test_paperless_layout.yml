@@ -45,6 +45,14 @@
         executable: /bin/bash
       changed_when: false
 
+    - name: Paperless | assert WebDAV answers GET on a folder
+      ansible.builtin.assert:
+        that:
+          - "'\nLoadModule autoindex_module ' in httpd"
+          - httpd is search('(?m)^ *Options Indexes$')
+      vars:
+        httpd: "{{ lookup('ansible.builtin.file', role_dir ~ '/templates/httpd.conf.j2') }}"
+
     - name: Paperless | assert WebDAV firewall is scoped by source CIDR
       ansible.builtin.shell: |
         grep -q 'src: "{{ '{{' }} item {{ '}}' }}"' "{{ role_dir }}/tasks/firewall.yml"
