@@ -45,6 +45,16 @@
         executable: /bin/bash
       changed_when: false
 
+    # Some scanners test the folder with GET. Apache answers 404 without a directory listing.
+    - name: Paperless | assert WebDAV answers GET on a folder
+      ansible.builtin.shell: |
+        f="{{ role_dir }}/templates/httpd.conf.j2"
+        grep -q '^LoadModule autoindex_module ' "$f"
+        grep -qE '^ *Options Indexes$' "$f"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
     - name: Paperless | assert WebDAV firewall is scoped by source CIDR
       ansible.builtin.shell: |
         grep -q 'src: "{{ '{{' }} item {{ '}}' }}"' "{{ role_dir }}/tasks/firewall.yml"
