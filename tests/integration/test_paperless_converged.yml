@@ -51,6 +51,31 @@
       loop_control:
         label: "{{ item.item.key }}"
 
+    - name: Read the pre-consume scripts in the web server
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, webserver, sha256sum, "/usr/src/paperless/scripts/{{ item.key }}"]
+        chdir: "{{ paperless_install_root }}"
+      loop: "{{ paperless_scripts_sha256 | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: lab_scripts
+      changed_when: false
+
+    - name: Require the pinned scripts
+      ansible.builtin.assert:
+        that: item.stdout.split() | first == item.item.value
+      loop: "{{ lab_scripts.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
+    - name: Read the blank-page setting in the web server
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, webserver, printenv, REMOVE_BLANK_PAGES]
+        chdir: "{{ paperless_install_root }}"
+      register: lab_blank_pages
+      changed_when: false
+      failed_when: lab_blank_pages.stdout != paperless_remove_blank_pages | string | lower
+
     - name: Read the database and cache processes
       ansible.builtin.command:
         argv: [docker, top, "paperless-{{ item }}-1", -eo, "pid,uid,gid,comm"]

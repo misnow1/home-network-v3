@@ -53,25 +53,35 @@
       vars:
         httpd: "{{ lookup('ansible.builtin.file', role_dir ~ '/templates/httpd.conf.j2') }}"
 
-    - name: Paperless | read the pre-consume script modes
-      ansible.builtin.stat:
-        path: "{{ role_dir }}/files/scripts/{{ item }}"
-      loop: [pre-consume.sh, removepassword.py, remove-blank-pages.sh]
-      register: pre_consume_files
-
-    - name: Paperless | assert the role installs the configured pre-consume script
+    - name: Paperless | assert the role installs the pinned pre-consume scripts
       ansible.builtin.assert:
         that:
           - env is search('(?m)^PAPERLESS_PRE_CONSUME_SCRIPT=/usr/src/paperless/scripts/pre-consume[.]sh$')
-          - pre_consume_files.results | map(attribute='stat.executable') | list == [true, true, true]
-          - copy_task.loop == ['pre-consume.sh', 'removepassword.py', 'remove-blank-pages.sh']
+          - defaults.paperless_scripts_commit is match('[0-9a-f]{40}$')
+          - >-
+            defaults.paperless_scripts_sha256.keys() | sort
+            == ['pre-consume.sh', 'remove-blank-pages.sh', 'removepassword.py']
+          - defaults.paperless_scripts_sha256.values() | select('match', '[0-9a-f]{64}$') | list | length == 3
+          - download.url is search('paperless_scripts_commit')
+          - download.checksum is match('sha256:.*item[.]value')
+          - download_task.check_mode is false
+          - names.index('Paperless | Download the pre-consume scripts') < names.index('Paperless | Migrate the database and cache volumes')
+          - install.remote_src
+          - install.mode == '0755'
+          - install.owner == 'root'
+          - not defaults.paperless_remove_blank_pages
           - password_task.no_log
           - password_task['ansible.builtin.copy'].mode == '0600'
           - "'length > 0' in password_task['ansible.builtin.copy'].force"
       vars:
         env: "{{ lookup('ansible.builtin.file', role_dir ~ '/templates/docker-compose.env.j2') }}"
+        defaults: "{{ lookup('ansible.builtin.file', role_dir ~ '/defaults/main.yml') | from_yaml }}"
         stack: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/stack.yml') | from_yaml }}"
-        copy_task: "{{ stack | selectattr('name', 'eq', 'Paperless | Pre-consume scripts') | first }}"
+        names: "{{ stack | map(attribute='name') | list }}"
+        download_task: "{{ stack | selectattr('name', 'eq', 'Paperless | Download the pre-consume scripts') | first }}"
+        download: "{{ download_task['ansible.builtin.get_url'] }}"
+        install: >-
+          {{ (stack | selectattr('name', 'eq', 'Paperless | Pre-consume scripts') | first)['ansible.builtin.copy'] }}
         password_task: "{{ stack | selectattr('name', 'eq', 'Paperless | PDF passwords') | first }}"
 
     - name: Paperless | check the extra settings

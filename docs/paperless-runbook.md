@@ -208,19 +208,49 @@ and a value that contains `\'` or ends with `\`.
 ## Pre-consume scripts
 
 Paperless runs `pre-consume.sh` before it imports a file.
-The role copies the scripts from `roles/paperless/files/scripts/` to `/home/paperless/scripts/`.
+The scripts come from [paperless-ngx-multiuser](https://github.com/misnow1/paperless-ngx-multiuser).
+Its README describes what they do.
+The role downloads one pinned version to `/var/cache/paperless-scripts/` and checks each file.
+Then it installs the files in `/home/paperless/scripts/`.
+A preview with `--check` also downloads and checks them.
 A converge replaces edits that you make on the host.
-[Issue #111](https://github.com/misnow1/home-network-v3/issues/111) moves the scripts to their own repository.
 
 | Script | Function |
 |---|---|
-| `removepassword.py` | Decrypts a PDF and copies its PDF attachments to `consume` |
-| `remove-blank-pages.sh` | Removes pages that have little ink |
-
-Paperless keeps the edited file as the original. You cannot get a removed page back from Paperless.
+| `removepassword.py` | Decrypts a PDF and copies its PDF attachments to the user folder |
+| `remove-blank-pages.sh` | Logs the blank pages. Removes them only when you turn removal on |
 
 Set the PDF passwords in `vault_paperless_pdf_passwords`. The role writes them to `passwords.txt`.
 When the list is empty, the role does not change a file that exists.
+
+- The import of a PDF that needs a password fails when no password opens it.
+  It also fails when the script cannot use `passwords.txt`.
+- The attachments of a PDF in a user folder go to that folder.
+- A web upload, a mail import and a file in the root of `consume` keep their attachments in the stored PDF.
+- A barcode split copies only the pages, so the attachments of a split PDF are lost.
+
+### Upgrade the scripts
+
+1. Read the README of the new version.
+2. Set `paperless_scripts_commit` to the full commit hash of the version.
+3. Set `paperless_scripts_sha256`. Get each value with this command:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/misnow1/paperless-ngx-multiuser/<commit>/pre-consume/<file> | sha256sum
+   ```
+4. Preview the converge, then apply it. A wrong commit or checksum fails the preview.
+
+### Blank-page removal
+
+Removal is off by default. The script writes `Would remove pages:` and the page numbers to the log:
+
+```bash
+cd /srv/docker/paperless && sudo docker compose logs webserver | grep 'Would remove pages'
+```
+
+Each line of one import has the same task ID. Search the log for that ID to find the file name.
+Check the named pages in several documents.
+Then set `paperless_remove_blank_pages: true` and converge.
+Paperless keeps the edited file as the original. You cannot get a removed page back from Paperless.
 
 ## Scanner settings
 

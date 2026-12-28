@@ -47,6 +47,20 @@ paperless_url: https://paperless.2123studios.com
 # Proxy-facing bind (VLAN 4, ADR 002) — only proxy01 reaches this.
 paperless_web_bind: "192.168.7.152:8000"
 
+# --- Pre-consume scripts ----------------------------------------------------
+# The scripts come from https://github.com/misnow1/paperless-ngx-multiuser.
+# The role pins a commit, because a tag can move.
+# To upgrade, change the commit and the three checksums together. See docs/paperless-runbook.md.
+paperless_scripts_commit: e3adfe60506bce22c3a2f318291d7cb3c9827288  # v1.0.0
+paperless_scripts_sha256:
+  pre-consume.sh: 8f88995dc27fa944caf1544ec5b5bfb9a429856ab489cfd8eb9e87e34587b7a3
+  removepassword.py: 76f5751770c994a24f9f7d9f41fb818408d6791eee58fa6cb8fc7815d3a2cf38  # gitleaks:allow (checksum of a public file)
+  remove-blank-pages.sh: d5e662ebfd77e8a30587c49bf1a2ddcfd33982372e4bbe8014ecc6b90fbe4295
+# Downloaded scripts, one directory for each commit.
+paperless_scripts_cache: /var/cache/paperless-scripts
+# false: the script only logs the blank pages. true: it removes them, and Paperless cannot restore them.
+paperless_remove_blank_pages: false
+
 # paperless-gpt: only Paperless uses it; UI stays on the LAN.
 paperless_gpt_bind: "192.168.1.152:8080"
 paperless_gpt_public_url: "{{ paperless_url }}"
