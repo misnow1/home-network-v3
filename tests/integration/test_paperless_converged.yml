@@ -34,6 +34,23 @@
       vars:
         lab_document_title: "{{ lab_new_title }}"
 
+    - name: Read the extra settings in the web server
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, webserver, printenv, "{{ item.key }}"]
+        chdir: "{{ paperless_install_root }}"
+      loop: "{{ paperless_extra_settings | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: lab_settings
+      changed_when: false
+
+    - name: Require the extra settings as written
+      ansible.builtin.assert:
+        that: item.stdout == (item.item.value | string | lower if item.item.value is boolean else item.item.value)
+      loop: "{{ lab_settings.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
     - name: Read the database and cache processes
       ansible.builtin.command:
         argv: [docker, top, "paperless-{{ item }}-1", -eo, "pid,uid,gid,comm"]

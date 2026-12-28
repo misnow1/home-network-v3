@@ -1,0 +1,47 @@
+---
+# paperless_extra_settings adds lines to docker-compose.env. A message here names a setting, never its value.
+- name: Paperless | Extra settings are a map with usable names
+  ansible.builtin.assert:
+    that:
+      - paperless_extra_settings is mapping
+      - bad_names | length == 0
+    fail_msg: >-
+      paperless_extra_settings must be a map, and each name must use A-Z, 0-9 and _ only.
+      Bad names: {{ bad_names | join(', ') }}
+  vars:
+    bad_names: >-
+      {{ (paperless_extra_settings if paperless_extra_settings is mapping else {})
+         | map('string') | reject('match', '[A-Z][A-Z0-9_]*\Z') | list }}
+
+# Compose reads a value in single quotes literally. It cannot hold a line break, \' or a last \.
+- name: Paperless | Validate the extra setting values
+  ansible.builtin.assert:
+    that: names_with_bad_values | length == 0
+    fail_msg: >-
+      Each value in paperless_extra_settings must be a string, a number or a boolean on one line.
+      It must not contain \' or end with \. Settings with bad values: {{ names_with_bad_values | join(', ') }}
+  vars:
+    names_with_bad_values: >-
+      {%- set bad = [] -%}
+      {%- for name, value in paperless_extra_settings.items() -%}
+      {%- set text = value | string -%}
+      {%- if not (value is string or value is number) or '\n' in text or "\\'" in text or text.endswith('\\') -%}
+      {%- set _ = bad.append(name) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ bad }}
+
+# The names come from the templates, so this check also covers a new managed setting.
+- name: Paperless | Extra settings do not repeat a setting of the role
+  ansible.builtin.assert:
+    that: repeated | length == 0
+    fail_msg: >-
+      The role already sets these, so remove them from paperless_extra_settings: {{ repeated | join(', ') }}
+  vars:
+    env_names: >-
+      {{ lookup('ansible.builtin.file', role_path ~ '/templates/docker-compose.env.j2')
+         | regex_findall('(?m)^([A-Z][A-Z0-9_]*)=') }}
+    compose: "{{ lookup('ansible.builtin.template', role_path ~ '/templates/docker-compose.yml.j2') | from_yaml }}"
+    repeated: >-
+      {{ paperless_extra_settings.keys() | list
+         | intersect(env_names + (compose.services.webserver.environment.keys() | list)) }}

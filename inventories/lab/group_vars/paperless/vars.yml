@@ -15,6 +15,11 @@ paperless_url: http://192.168.100.21:8000
 paperless_manage_ufw: false
 paperless_manage_api: false
 
+# The converge assertions read these from the web server.
+paperless_extra_settings:
+  PAPERLESS_CONSUMER_ENABLE_BARCODES: true
+  PAPERLESS_APP_TITLE: "Lab $HOME # it's"
+
 paperless_secret_key: lab-secret-key-not-a-real-secret
 paperless_db_password: lab-db-password
 paperless_db_root_password: lab-db-root-password

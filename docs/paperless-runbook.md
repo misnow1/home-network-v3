@@ -185,6 +185,26 @@ database, so change them inside MariaDB **and** in the vault. Use `openssl rand 
    the Paperless user does not exist.
 3. Re-run the playbook (creates dir + ACL, Paperless user, owner workflow, WebDAV `<Location>`).
 
+## Add a Paperless setting
+
+The role writes its own settings to `docker-compose.env`. Put each other setting in `paperless_extra_settings`:
+
+```yaml
+paperless_extra_settings:
+  PAPERLESS_CONSUMER_ENABLE_BARCODES: true
+```
+
+See the [Paperless options](https://docs.paperless-ngx.com/configuration/).
+Then preview the converge and apply it. A changed setting recreates the web server.
+A converge replaces lines that you add to the file by hand.
+
+The role writes each value in single quotes, so Compose reads it as it is.
+For a secret value, refer to a `vault_` variable.
+
+The role refuses a setting that it already manages. A name can use only `A-Z`, `0-9` and `_`.
+A value must be a string, a number or a boolean. The role also refuses a value on two lines,
+and a value that contains `\'` or ends with `\`.
+
 ## Pre-consume scripts
 
 Paperless runs `pre-consume.sh` before it imports a file.

@@ -74,6 +74,9 @@
         copy_task: "{{ stack | selectattr('name', 'eq', 'Paperless | Pre-consume scripts') | first }}"
         password_task: "{{ stack | selectattr('name', 'eq', 'Paperless | PDF passwords') | first }}"
 
+    - name: Paperless | check the extra settings
+      ansible.builtin.include_tasks: tasks/paperless_extra_settings.yml
+
     - name: Paperless | assert WebDAV firewall is scoped by source CIDR
       ansible.builtin.shell: |
         grep -q 'src: "{{ '{{' }} item {{ '}}' }}"' "{{ role_dir }}/tasks/firewall.yml"
