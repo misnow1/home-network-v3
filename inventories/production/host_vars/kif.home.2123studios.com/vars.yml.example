@@ -355,6 +355,10 @@ paperless_users:           # consume/<name>/ -> documents owned by Paperless use
   - name: user3
 paperless_default_owner: user1
 # Passwords for encrypted PDFs: set vault_paperless_pdf_passwords in vault.yml.
+#
+# paperless_remove_blank_pages: true removes the blank pages of each new PDF. false only logs them.
+# paperless_remove_blank_pages: false
+#
 # More Paperless settings. See docs/paperless-runbook.md.
 paperless_extra_settings:
   PAPERLESS_CONSUMER_ENABLE_BARCODES: true

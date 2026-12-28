@@ -10,6 +10,36 @@
     - "{{ paperless_install_root }}"
     - "{{ paperless_install_root }}/webdav"
 
+# First, so that a failed download changes nothing. These two tasks also run with --check,
+# because only a real download verifies a checksum. They write to the cache only.
+- name: Paperless | Script cache
+  ansible.builtin.file:
+    path: "{{ paperless_scripts_cache }}/{{ paperless_scripts_commit }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  check_mode: false
+
+- name: Paperless | Download the pre-consume scripts
+  ansible.builtin.get_url:
+    url: >-
+      https://raw.githubusercontent.com/misnow1/paperless-ngx-multiuser/{{
+      paperless_scripts_commit }}/pre-consume/{{ item.key }}
+    dest: "{{ paperless_scripts_cache }}/{{ paperless_scripts_commit }}/{{ item.key }}"
+    checksum: "sha256:{{ item.value }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ paperless_scripts_sha256 | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: paperless_script_download
+  until: paperless_script_download is succeeded
+  retries: 3
+  delay: 10
+  check_mode: false
+
 # Before the templates: the old compose file must still be in place while the old stack drains.
 - name: Paperless | Migrate the database and cache volumes
   ansible.builtin.include_tasks: migrate.yml
@@ -26,15 +56,15 @@
 # Before the settings file, which names pre-consume.sh.
 - name: Paperless | Pre-consume scripts
   ansible.builtin.copy:
-    src: "scripts/{{ item }}"
+    src: "{{ paperless_scripts_cache }}/{{ paperless_scripts_commit }}/{{ item }}"
+    remote_src: true
     dest: "{{ paperless_home }}/scripts/{{ item }}"
     owner: root
     group: root
     mode: "0755"
-  loop:
-    - pre-consume.sh
-    - removepassword.py
-    - remove-blank-pages.sh
+  loop: "{{ paperless_scripts_sha256.keys() | list }}"
+  # In --check the scripts directory of a new host does not exist yet.
+  ignore_errors: "{{ ansible_check_mode }}"
 
 # With an empty list, this creates a missing file and keeps a file that exists.
 - name: Paperless | PDF passwords

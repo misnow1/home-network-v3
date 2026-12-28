@@ -1,11 +1,13 @@
 ---
-# paperless_extra_settings: what docker-compose.env gets, and what the role refuses.
+# What docker-compose.env gets from paperless_extra_settings and paperless_remove_blank_pages,
+# and what the role refuses.
 - name: Extra settings | render and check
   vars:
     paperless_secret_key: structural-test
     paperless_url: http://paperless.test
     paperless_container_uid: 10003
     paperless_container_gid: 10003
+    paperless_remove_blank_pages: false
     env_template: "{{ role_dir }}/templates/docker-compose.env.j2"
   block:
     - name: Extra settings | load the role defaults
@@ -18,9 +20,17 @@
         that:
           - defaults.paperless_extra_settings == {}
           - "'From paperless_extra_settings' not in rendered"
-          - rendered is search('pre-consume[.]sh\n$')
+          - rendered is search('REMOVE_BLANK_PAGES=false\n$')
       vars:
         paperless_extra_settings: {}
+        rendered: "{{ lookup('ansible.builtin.template', env_template) }}"
+
+    - name: Extra settings | assert that true turns on blank-page removal
+      ansible.builtin.assert:
+        that: rendered is search('(?m)^REMOVE_BLANK_PAGES=true$')
+      vars:
+        paperless_extra_settings: {}
+        paperless_remove_blank_pages: true
         rendered: "{{ lookup('ansible.builtin.template', env_template) }}"
 
     - name: Extra settings | assert the lines, their order and their form
@@ -53,6 +63,7 @@
         # A setting of the env file, then one of the compose environment.
         - {settings: {PAPERLESS_URL: secret-value}, name: PAPERLESS_URL}
         - {settings: {PAPERLESS_DBHOST: secret-value}, name: PAPERLESS_DBHOST}
+        - {settings: {REMOVE_BLANK_PAGES: secret-value}, name: REMOVE_BLANK_PAGES}
         - {settings: {"bad name": secret-value}, name: bad name}
         - {settings: {"PAPERLESS_URL\n": secret-value}, name: PAPERLESS_URL}
         - {settings: secret-value, name: must be a map}
