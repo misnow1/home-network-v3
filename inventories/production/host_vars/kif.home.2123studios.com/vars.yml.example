@@ -355,6 +355,9 @@ paperless_users:           # consume/<name>/ -> documents owned by Paperless use
   - name: user3
 paperless_default_owner: user1
 # Passwords for encrypted PDFs: set vault_paperless_pdf_passwords in vault.yml.
+# More Paperless settings. See docs/paperless-runbook.md.
+paperless_extra_settings:
+  PAPERLESS_CONSUMER_ENABLE_BARCODES: true
 # WebDAV: LAN + SD-WAN sites only (Woodbine 192.168.33.0/24, Swanhollow 192.168.65.0/24).
 paperless_webdav_fqdn: scan.home.2123studios.com
 certbot_enabled: true

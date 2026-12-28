@@ -27,6 +27,10 @@
     fail_msg: vault_paperless_pdf_passwords must be a list of quoted strings. See docs/vault-schema.md.
   when: paperless_enabled | bool
 
+- name: Paperless | Validate the extra settings
+  ansible.builtin.include_tasks: extra_settings.yml
+  when: paperless_enabled | bool
+
 - name: Paperless | Per-user consume directories
   ansible.builtin.include_tasks: dirs.yml
   when: paperless_enabled | bool

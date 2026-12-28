@@ -60,6 +60,10 @@ paperless_discard_cache: false
 paperless_volume_root: /var/lib/docker/volumes
 paperless_dump_path: "{{ paperless_volume_root }}/{{ paperless_compose_project }}_redisdata/_data/dump.rdb"
 
+# More Paperless options, one for each entry: {PAPERLESS_NAME: value}. See docs/paperless-runbook.md.
+# The role refuses a name that it sets itself.
+paperless_extra_settings: {}
+
 # --- Secrets (vault) --------------------------------------------------------
 paperless_secret_key: "{{ vault_paperless_secret_key | default('') }}"
 # MariaDB app and root passwords: both required, and different from each other. MariaDB only reads

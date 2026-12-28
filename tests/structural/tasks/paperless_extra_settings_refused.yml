@@ -1,0 +1,24 @@
+---
+# The role must refuse refused.settings, name refused.name and not show the value.
+- name: Extra settings refused | run the check
+  block:
+    - name: Extra settings refused | include the check
+      ansible.builtin.include_role:
+        name: paperless
+        tasks_from: extra_settings.yml
+      vars:
+        paperless_extra_settings: "{{ refused.settings }}"
+
+    - name: Extra settings refused | the check passed
+      ansible.builtin.set_fact:
+        extra_settings_accepted: true
+  rescue:
+    - name: Extra settings refused | assert the message
+      ansible.builtin.assert:
+        that:
+          - refused.name in ansible_failed_result.msg
+          - "'secret-value' not in ansible_failed_result.msg"
+
+- name: Extra settings refused | assert the check did not pass
+  ansible.builtin.assert:
+    that: extra_settings_accepted is not defined
