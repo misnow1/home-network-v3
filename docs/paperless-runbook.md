@@ -261,7 +261,7 @@ If a scanner cannot trust Let's Encrypt, import ISRG Root X1 or use SMB.
 
 A PATCH-T sheet splits one scan into several documents.
 This needs `PAPERLESS_CONSUMER_ENABLE_BARCODES: true` in `paperless_extra_settings`.
-Paperless removes the page with the code.
+Paperless removes each page that has the code.
 
 For a duplex scan, print the code on both sides of the sheet.
 A sheet with a code on one side can leave a blank first page in the next document.
