@@ -298,12 +298,14 @@ so it must never be left unowned.
 - Audit for leaks (read-only, needs the admin token and `Host: webserver`):
   `GET /api/documents/?owner__isnull=true` must return `count: 0`.
 - Count the documents that each user sees, without their passwords. The script only reads.
-  It counts as if no user is a superuser, so compare counts before and after you take those rights away.
+  It counts as if no user is a superuser. Compare the counts before and after you remove the superuser rights of a user.
+  Equal counts do not prove that you removed the rights. The note `superuser` must be gone in the second run.
   A version of a document does not count. Run this from your clone:
   ```bash
-  ssh <paperless-host> docker exec -i paperless-webserver-1 python3 manage.py shell < scripts/paperless-visible-counts.py
+  ssh <paperless-host> docker exec -i paperless-webserver-1 python3 manage.py shell -v 0 < scripts/paperless-visible-counts.py
   ```
   A user with the note `no view_document permission` sees nothing until a group gives that permission.
+  A user with the note `inactive` sees nothing. If the command prints no line, run it again.
 - 2026-12-23 one-time fix: 46 unowned scanner documents (added 2026-09-14 to 2026-10-05) were
   assigned to `misnow1`, and `ctsnow`'s global permissions were trimmed to view-only on
   documents and their metadata. 8 documents are shared view-only from `misnow1` to `ctsnow`

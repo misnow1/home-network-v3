@@ -16,11 +16,20 @@ SCRIPT = Path(__file__).with_name("paperless-visible-counts.py")
 
 
 class User:
-    def __init__(self, pk: int, username: str, superuser: bool = False, view: bool = True):
+    def __init__(
+        self,
+        pk: int,
+        username: str,
+        superuser: bool = False,
+        view: bool = True,
+        active: bool = True,
+    ):
         self.pk, self.username, self.is_superuser, self.view = pk, username, superuser, view
+        self.is_active = active
 
     def has_perm(self, perm: str) -> bool:
-        return self.is_superuser or (self.view and perm == "documents.view_document")
+        # As Django does it: an inactive user has no permission.
+        return self.is_active and (self.is_superuser or (self.view and perm == "documents.view_document"))
 
     def save(self) -> None:
         raise AssertionError("the script must not change a user")
@@ -53,13 +62,17 @@ def run(users: list[User], rows: list[tuple]) -> list[str]:
     # As documents.permissions does it: a superuser gets each document.
     def permitted_object_ids(user: User, model: object, perm: str) -> list[int]:
         assert model is document and perm == "view_document"
+        if not user.is_active:
+            return []
         return [
             row[0]
             for row in rows
             if user.is_superuser or row[1] in (None, user.pk) or user.pk in row[3]
         ]
 
-    manager = types.SimpleNamespace(order_by=lambda field: sorted(users, key=lambda u: u.username))
+    manager = types.SimpleNamespace(
+        order_by=lambda field: sorted(users, key=lambda u: getattr(u, field))
+    )
     modules = {
         "django.contrib.auth.models": types.SimpleNamespace(User=types.SimpleNamespace(objects=manager)),
         "documents.models": types.SimpleNamespace(Document=document),
@@ -81,7 +94,9 @@ class CountTest(unittest.TestCase):
     ]
 
     def test_a_superuser_counts_only_owned_granted_and_unowned_documents(self) -> None:
-        self.assertEqual(run([User(1, "admin", superuser=True)], self.ROWS), ["admin\t3"])
+        # The line also says who is a superuser now, because the count does not show it.
+        lines = run([User(1, "admin", superuser=True)], self.ROWS)
+        self.assertEqual(lines, ["admin\t3\tsuperuser"])
 
     def test_each_user_gets_a_line_in_name_order(self) -> None:
         users = [User(2, "bob"), User(1, "alice")]
@@ -89,7 +104,13 @@ class CountTest(unittest.TestCase):
 
     def test_it_says_when_a_user_lacks_the_view_permission(self) -> None:
         users = [User(3, "carol", superuser=True, view=False)]
-        self.assertEqual(run(users, self.ROWS), ["carol\t1\tno view_document permission"])
+        self.assertEqual(
+            run(users, self.ROWS), ["carol\t1\tsuperuser, no view_document permission"]
+        )
+
+    def test_an_inactive_user_sees_nothing_and_needs_no_permission_note(self) -> None:
+        users = [User(1, "dave", active=False)]
+        self.assertEqual(run(users, self.ROWS), ["dave\t0\tinactive"])
 
 
 if __name__ == "__main__":

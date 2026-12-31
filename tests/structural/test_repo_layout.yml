@@ -73,6 +73,8 @@
       - scripts/lab
       - scripts/vm
       - scripts/test-prod-safety.sh
+      - scripts/paperless-visible-counts.py
+      - scripts/test-paperless-visible-counts.py
       - tests/structural
       - GLOSSARY.md
       - CONTRIBUTING.md
