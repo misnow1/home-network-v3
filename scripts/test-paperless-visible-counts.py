@@ -99,7 +99,8 @@ class CountTest(unittest.TestCase):
         self.assertEqual(lines, ["admin\t3\tsuperuser"])
 
     def test_each_user_gets_a_line_in_name_order(self) -> None:
-        users = [User(2, "bob"), User(1, "alice")]
+        # The order of the ids is not the order of the names.
+        users = [User(1, "bob"), User(2, "alice")]
         self.assertEqual(run(users, self.ROWS), ["alice\t3", "bob\t3"])
 
     def test_it_says_when_a_user_lacks_the_view_permission(self) -> None:

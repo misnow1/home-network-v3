@@ -6,7 +6,7 @@ see "Document visibility" in docs/paperless-runbook.md.
 Each line has a user name, a count and sometimes notes, with a tab between them. A version of a
 document does not count. The notes are:
 
-- `superuser`: the user is a superuser now, and sees each document in Paperless.
+- `superuser`: the user is a superuser now. An active superuser sees each document in Paperless.
 - `inactive`: the account is off, and sees nothing.
 - `no view_document permission`: the user sees nothing until a group gives that permission.
 """
