@@ -272,6 +272,7 @@ An upload is then a new version of the same document. The owner stays.
 | `hocr`, `pdf` | Local OCR results |
 
 A saved page limit is in `config/settings.json`, as `limit_pages`. The value `0` reads each page.
+A workflow of paperless-gpt can also have its own limit, as `ocr_limit_pages`.
 Do not reset the OCR defaults in the page. With `llm`, "Run OCR" then fails until you select "No PDF".
 
 ### Move the old settings and history
@@ -287,32 +288,38 @@ Do these steps on the Paperless host, before the converge:
    ```bash
    docker stop paperless-paperless-gpt-1
    ```
-3. Keep a separate copy, in a folder that only you can open:
+3. Keep a separate copy, in a new folder that only you can open. Each attempt gets its own folder:
    ```bash
-   mkdir -m 0700 ~/paperless-gpt-copy
-   docker cp paperless-paperless-gpt-1:/app/config ~/paperless-gpt-copy
-   docker cp paperless-paperless-gpt-1:/app/db ~/paperless-gpt-copy
+   copy=~/paperless-gpt-copy-$(date +%Y%m%d-%H%M%S)
+   mkdir -m 0700 "$copy"
+   docker cp paperless-paperless-gpt-1:/app/config "$copy"
+   docker cp paperless-paperless-gpt-1:/app/db "$copy"
    ```
-4. Copy both folders into the new folders, and give the files to the Paperless account:
+4. Compare the size of the history in the copy with the size in the new folder:
    ```bash
-   sudo cp -a ~/paperless-gpt-copy/config/. /home/paperless/gpt/config
-   sudo cp -a ~/paperless-gpt-copy/db/. /home/paperless/gpt/db
-   sudo chown -R 10003:10003 /home/paperless/gpt/config /home/paperless/gpt/db
-   ```
-5. Confirm that the history is there:
-   ```bash
+   ls -l "$copy"/db/modification_history.db
    sudo ls -l /home/paperless/gpt/db/modification_history.db
    ```
-6. Look for a saved page limit:
+   The second file does not exist at the first attempt.
+   If the copy is missing or smaller than the file in the new folder, stop.
+   The container then lost the old history, so keep the files in the new folders.
+5. Copy both folders into the new folders, and give the files to the Paperless account:
+   ```bash
+   sudo cp -a "$copy"/config/. /home/paperless/gpt/config
+   sudo cp -a "$copy"/db/. /home/paperless/gpt/db
+   sudo chown -R 10003:10003 /home/paperless/gpt/config /home/paperless/gpt/db
+   ```
+6. Look for a saved page limit, also in the workflows of paperless-gpt:
    ```bash
    sudo grep limit_pages /home/paperless/gpt/config/settings.json
+   sudo grep -r ocr_limit_pages /srv/docker/paperless/prompts
    ```
-   If it shows a number that is not `0`, change that number to `0` with `sudoedit`.
+   If a number is not `0`, change that number to `0` with `sudoedit`.
 
 Then converge. The converge starts paperless-gpt again.
 If the old container starts again before a converge succeeds, do steps 2 to 6 again.
-In that case, remove the old `~/paperless-gpt-copy` first.
-Delete the copy when paperless-gpt shows its history.
+A container that `docker compose down` or a rollback made new has no old history. Step 4 finds this.
+Delete the copies only when paperless-gpt shows its old history.
 
 ## Verify
 
