@@ -257,6 +257,15 @@ Paperless keeps the edited file as the original. You cannot get a removed page b
 
 If a scanner cannot trust Let's Encrypt, import ISRG Root X1 or use SMB.
 
+### Separator sheets
+
+A PATCH-T sheet splits one scan into several documents.
+This needs `PAPERLESS_CONSUMER_ENABLE_BARCODES: true` in `paperless_extra_settings`.
+Paperless removes the page with the code.
+
+For a duplex scan, print the code on both sides of the sheet.
+A sheet with a code on one side can leave a blank first page in the next document.
+
 ## paperless-gpt
 
 OCR reads each page of a document and replaces its whole text.
