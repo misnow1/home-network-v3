@@ -56,6 +56,7 @@ main() {
   "${ROOT}/scripts/test-compose-hardening.sh"
   "${ROOT}/scripts/test-compose-hardening-collector.py"
   "${ROOT}/scripts/test-paperless-drain.sh"
+  "${ROOT}/scripts/test-paperless-visible-counts.py"
 
   log_info "Tier 1 — vm-create dry-run smoke test"
   "${ROOT}/scripts/test-vm-create-dry-run.sh"
