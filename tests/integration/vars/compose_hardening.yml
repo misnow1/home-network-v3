@@ -46,6 +46,8 @@ compose_hardening_policy:
         - /home/paperless/scripts
         - /home/paperless/gpt/hocr
         - /home/paperless/gpt/pdf
+        - /home/paperless/gpt/config
+        - /home/paperless/gpt/db
         - /etc/letsencrypt/live/scan.home.2123studios.com
         - /etc/letsencrypt/archive/scan.home.2123studios.com
       private_paths:
@@ -58,6 +60,8 @@ compose_hardening_policy:
         - {path: /home/paperless/gpt, max_mode: "0700"}
         - {path: /home/paperless/gpt/hocr, max_mode: "0700"}
         - {path: /home/paperless/gpt/pdf, max_mode: "0700"}
+        - {path: /home/paperless/gpt/config, max_mode: "0700"}
+        - {path: /home/paperless/gpt/db, max_mode: "0700"}
         # httpd reads this file as root when it starts.
         - {path: /srv/docker/paperless/webdav/httpd.conf, max_mode: "0600", owner: 0}
         # 0700: the group of the account has people in it.
