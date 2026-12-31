@@ -17,6 +17,8 @@ paperless_private_dirs:
   - gpt
   - gpt/hocr
   - gpt/pdf
+  - gpt/config
+  - gpt/db
 
 # Host consume directory (also exported as the SMB [paperless] share).
 paperless_consume_root: "{{ paperless_home }}/consume"
