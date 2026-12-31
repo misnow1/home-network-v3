@@ -297,15 +297,13 @@ so it must never be left unowned.
   `view_logentry`, `view_workflow`, `view_applicationconfiguration` or `view_sharelink`.
 - Audit for leaks (read-only, needs the admin token and `Host: webserver`):
   `GET /api/documents/?owner__isnull=true` must return `count: 0`.
-- Check what a user can see without their password:
+- Count the documents that each user sees, without their passwords. The script only reads.
+  It counts as if no user is a superuser, so compare counts before and after you take those rights away.
+  A version of a document does not count. Run this from your clone:
   ```bash
-  docker exec paperless-webserver-1 python3 manage.py shell -c "
-  from django.contrib.auth.models import User
-  from documents.models import Document
-  from documents.permissions import permitted_object_ids
-  for u in User.objects.all():
-      print(u.username, permitted_object_ids(u, Document, 'view_document').count())"
+  ssh <paperless-host> docker exec -i paperless-webserver-1 python3 manage.py shell < scripts/paperless-visible-counts.py
   ```
+  A user with the note `no view_document permission` sees nothing until a group gives that permission.
 - 2026-12-23 one-time fix: 46 unowned scanner documents (added 2026-09-14 to 2026-10-05) were
   assigned to `misnow1`, and `ctsnow`'s global permissions were trimmed to view-only on
   documents and their metadata. 8 documents are shared view-only from `misnow1` to `ctsnow`
