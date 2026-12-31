@@ -100,17 +100,23 @@ services:
       CREATE_LOCAL_PDF: "true"
       LOCAL_PDF_PATH: "/app/pdf"
       PDF_UPLOAD: "true"
+      # Only a provider that makes a text layer uploads a PDF. A version keeps the document and
+      # its owner, so no second document appears if the provider changes.
+      PDF_UPLOAD_MODE: "version"
       PDF_REPLACE: "false"
       PDF_COPY_METADATA: "true"
       PDF_OCR_TAGGING: "true"
       PDF_OCR_COMPLETE_TAG: "paperless-gpt-ocr-complete"
       AUTO_OCR_TAG: "paperless-gpt-ocr-auto"
-      OCR_LIMIT_PAGES: "5"
+      # 0 reads each page. The OCR result replaces the whole text of the document.
+      OCR_LIMIT_PAGES: "0"
       LOG_LEVEL: "info"
     volumes:
       - ./prompts:/app/prompts
       - {{ paperless_home }}/gpt/hocr:/app/hocr
       - {{ paperless_home }}/gpt/pdf:/app/pdf
+      - {{ paperless_home }}/gpt/config:/app/config
+      - {{ paperless_home }}/gpt/db:/app/db
     ports:
       - "{{ paperless_gpt_bind }}:8080"
     depends_on:
