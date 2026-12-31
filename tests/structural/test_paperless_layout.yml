@@ -191,10 +191,9 @@
     - name: Paperless | assert an OCR result reads each page and keeps the document
       ansible.builtin.assert:
         that:
-          # Empty means 5 pages, and the OCR result replaces the whole text. 0 means no limit.
+          # Empty means 5 pages. 0 means no limit.
           - >-
               paperless_compose is search('(?m)^ +OCR_LIMIT_PAGES: "0"$')
-          # A safeguard: a provider that uploads a PDF must not add a second document.
           - >-
               paperless_compose is search('(?m)^ +PDF_UPLOAD_MODE: "version"$')
 
