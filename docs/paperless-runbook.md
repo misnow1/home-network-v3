@@ -362,19 +362,31 @@ so it must never be left unowned.
 - New scans: the consume-root workflow assigns `paperless_default_owner`; per-user
   workflows assign `consume/<user>/` to that user. Web/app uploads are owned by the uploader.
 - The access policy in [paperless-ngx-multiuser](https://github.com/misnow1/paperless-ngx-multiuser#access-policy)
-  sets the permissions of each member through the group `Family`. Its README lists them and their limits.
-  Change access through that policy, and read the README before you run `apply`.
-- A member can add, change and delete documents. The owners and grants limit this to certain documents.
-- A member can make, see and revoke share links of one document, not of several.
-  A link needs no sign-in, and a member can make one for each document that they can view.
+  sets the permissions of the group `Family`. Its README lists them and their limits.
+- The policy tool is `policy/paperless_policy.py` in that repository.
+  `check` prints the differences. `apply` adds access and corrects the workflows of the policy.
+  `apply` does not remove a permission or a member. To remove access, do it in Paperless too.
+- A new user gets no access from the playbook. Add the name to `members` in `policy/local.toml`.
+  Then run `check`, review the output and run `apply`.
+- A member can add documents. The owners and grants limit which documents they can change and delete.
+- A member can make share links of one document, not of several.
+  A link needs no sign-in. A member can make one for each document that they can view.
+- A member can revoke only their own links, and links with no owner.
+  A link still works after its maker loses access. A superuser must then delete it.
 - Members get no workflow permissions. Workflows have no owner and run on the documents of everyone.
 - The two superuser and staff accounts are `svc-ansible` and `misnow1-admin`. Do not use them for daily work.
-  `svc-ansible` owns the published objects and holds the Ansible token. `misnow1-admin` is for administration.
-- Give no direct permissions to a member. The policy tool does not check them.
+  `svc-ansible` owns the shared tags, correspondents and document types, and holds the Ansible token.
+  `misnow1-admin` is the admin account of the maintainer.
+- Do not give a member superuser or staff status. The Django admin site ignores document owners.
+- The daily accounts have only the permissions of their groups. Give them no direct permissions.
 - The group `Cars` stays, and the policy does not list it.
   Thus `check` exits with status 1. Expect only the line `group 'Cars' is not in the policy`.
+- The policy tool does not check direct permissions, or the permissions and members of `Cars`.
+  Review them by hand. On 2026-12-23, `Cars` had add, change and delete on documents and tags.
 - Audit for leaks (read-only, needs the admin token and `Host: webserver`):
   `GET /api/documents/?owner__isnull=true` must return `count: 0`.
+  This does not read the trash. `check` also reports documents with no owner in the trash.
+  Each member can delete such a document for good.
 - Count the documents that each user sees, without their passwords. The script only reads.
   It counts as if no user is a superuser. Compare the counts before and after you remove the superuser rights of a user.
   Equal counts do not prove that you removed the rights. The note `superuser` must be gone in the second run.
