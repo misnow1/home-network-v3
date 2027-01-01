@@ -361,9 +361,18 @@ so it must never be left unowned.
 
 - New scans: the consume-root workflow assigns `paperless_default_owner`; per-user
   workflows assign `consume/<user>/` to that user. Web/app uploads are owned by the uploader.
-- Non-superusers should have only view permissions (document, tag, correspondent,
-  document type, storage path, custom field, saved view, note, UI settings). Do not grant
-  `view_logentry`, `view_workflow`, `view_applicationconfiguration` or `view_sharelink`.
+- The access policy in [paperless-ngx-multiuser](https://github.com/misnow1/paperless-ngx-multiuser#access-policy)
+  sets the permissions of each member through the group `Family`. Its README lists them and their limits.
+  Change access through that policy, and read the README before you run `apply`.
+- A member can add, change and delete documents. The owners and grants limit this to certain documents.
+- A member can make, see and revoke share links of one document, not of several.
+  A link needs no sign-in, and a member can make one for each document that they can view.
+- Members get no workflow permissions. Workflows have no owner and run on the documents of everyone.
+- The two superuser and staff accounts are `svc-ansible` and `misnow1-admin`. Do not use them for daily work.
+  `svc-ansible` owns the published objects and holds the Ansible token. `misnow1-admin` is for administration.
+- Give no direct permissions to a member. The policy tool does not check them.
+- The group `Cars` stays, and the policy does not list it.
+  Thus `check` exits with status 1. Expect only the line `group 'Cars' is not in the policy`.
 - Audit for leaks (read-only, needs the admin token and `Host: webserver`):
   `GET /api/documents/?owner__isnull=true` must return `count: 0`.
 - Count the documents that each user sees, without their passwords. The script only reads.
@@ -375,10 +384,6 @@ so it must never be left unowned.
   ```
   A user with the note `no view_document permission` sees nothing until a group gives that permission.
   A user with the note `inactive` sees nothing. If the output has no user line, or shows `>>>`, run it again.
-- 2026-12-23 one-time fix: 46 unowned scanner documents (added 2026-09-14 to 2026-10-05) were
-  assigned to `misnow1`, and `ctsnow`'s global permissions were trimmed to view-only on
-  documents and their metadata. 8 documents are shared view-only from `misnow1` to `ctsnow`
-  on purpose. fgoodwin's "Cars" group (add/change/delete document and tag) was left as is.
 
 ## Troubleshooting
 
