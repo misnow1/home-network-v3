@@ -361,11 +361,40 @@ so it must never be left unowned.
 
 - New scans: the consume-root workflow assigns `paperless_default_owner`; per-user
   workflows assign `consume/<user>/` to that user. Web/app uploads are owned by the uploader.
-- Non-superusers should have only view permissions (document, tag, correspondent,
-  document type, storage path, custom field, saved view, note, UI settings). Do not grant
-  `view_logentry`, `view_workflow`, `view_applicationconfiguration` or `view_sharelink`.
+- The access policy in [paperless-ngx-multiuser](https://github.com/misnow1/paperless-ngx-multiuser#access-policy)
+  sets the permissions of the group `Family`. Its README lists them and their limits.
+- The policy tool is `policy/paperless_policy.py` in that repository.
+  `check` prints the differences. `apply` adds access and corrects the workflows of the policy.
+  `apply` does not remove a permission or a member. Read the README before you run `apply`.
+- `apply` also shares, view only, each tag, correspondent and document type of both superusers.
+  It does not share inbox tags. The tool cannot undo this, and a matching rule can hold private text.
+- To remove a member, delete the name from `members`, and remove the user from `Family` in Paperless.
+  If the name stays in `members`, the next `apply` adds the user again.
+- `policy/local.toml` is not in Git. It lists `members`, `superusers` and `paperless_gpt_members`.
+  See [Set up](https://github.com/misnow1/paperless-ngx-multiuser#set-up).
+- A new user gets no access from the playbook. Add the name to `members`.
+  Then run `check`, review the output and run `apply`.
+- A member can add documents. The owners and grants limit which documents they can change and delete.
+- A member can make share links of one document, not of several.
+  A link needs no sign-in. A member can make one for each document that they can view.
+- A member can revoke only their own links, and links with no owner.
+  A link still works after its maker loses access. A superuser can delete it.
+- Before you delete a user, delete their share links.
+  Give their documents and saved views to another user.
+- Members get no workflow permissions. Workflows have no owner and run on the documents of everyone.
+- The two superuser and staff accounts are `svc-ansible` and `misnow1-admin`. Do not use them for daily work.
+  `svc-ansible` owns the shared tags, correspondents and document types, and holds the Ansible token.
+  `misnow1-admin` is the admin account of the maintainer.
+- Do not give a member superuser or staff status. The Django admin site ignores document owners.
+- The daily accounts have only the permissions of their groups. Give them no direct permissions.
+- The group `Cars` stays, and the policy does not list it.
+  Thus `check` exits with status 1. Expect only the line `group 'Cars' is not in the policy`.
+- The policy tool does not check direct permissions, or the permissions and members of `Cars`.
+  Review them by hand. On 2026-12-23, `Cars` had add, change and delete on documents and tags.
 - Audit for leaks (read-only, needs the admin token and `Host: webserver`):
   `GET /api/documents/?owner__isnull=true` must return `count: 0`.
+  This does not read the trash. `check` also reports documents with no owner in the trash.
+  Each member can delete such a document for good.
 - Count the documents that each user sees, without their passwords. The script only reads.
   It counts as if no user is a superuser. Compare the counts before and after you remove the superuser rights of a user.
   Equal counts do not prove that you removed the rights. The note `superuser` must be gone in the second run.
@@ -375,10 +404,6 @@ so it must never be left unowned.
   ```
   A user with the note `no view_document permission` sees nothing until a group gives that permission.
   A user with the note `inactive` sees nothing. If the output has no user line, or shows `>>>`, run it again.
-- 2026-12-23 one-time fix: 46 unowned scanner documents (added 2026-09-14 to 2026-10-05) were
-  assigned to `misnow1`, and `ctsnow`'s global permissions were trimmed to view-only on
-  documents and their metadata. 8 documents are shared view-only from `misnow1` to `ctsnow`
-  on purpose. fgoodwin's "Cars" group (add/change/delete document and tag) was left as is.
 
 ## Troubleshooting
 
