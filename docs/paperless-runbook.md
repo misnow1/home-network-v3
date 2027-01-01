@@ -365,14 +365,22 @@ so it must never be left unowned.
   sets the permissions of the group `Family`. Its README lists them and their limits.
 - The policy tool is `policy/paperless_policy.py` in that repository.
   `check` prints the differences. `apply` adds access and corrects the workflows of the policy.
-  `apply` does not remove a permission or a member. To remove access, do it in Paperless too.
-- A new user gets no access from the playbook. Add the name to `members` in `policy/local.toml`.
+  `apply` does not remove a permission or a member. Read the README before you run `apply`.
+- `apply` also shares, view only, each tag, correspondent and document type of both superusers.
+  It does not share inbox tags. The tool cannot undo this, and a matching rule can hold private text.
+- To remove a member, delete the name from `members`, and remove the user from `Family` in Paperless.
+  If the name stays in `members`, the next `apply` adds the user again.
+- `policy/local.toml` is not in Git. It lists `members`, `superusers` and `paperless_gpt_members`.
+  See [Set up](https://github.com/misnow1/paperless-ngx-multiuser#set-up).
+- A new user gets no access from the playbook. Add the name to `members`.
   Then run `check`, review the output and run `apply`.
 - A member can add documents. The owners and grants limit which documents they can change and delete.
 - A member can make share links of one document, not of several.
   A link needs no sign-in. A member can make one for each document that they can view.
 - A member can revoke only their own links, and links with no owner.
-  A link still works after its maker loses access. A superuser must then delete it.
+  A link still works after its maker loses access. A superuser can delete it.
+- Before you delete a user, delete their share links.
+  Give their documents and saved views to another user.
 - Members get no workflow permissions. Workflows have no owner and run on the documents of everyone.
 - The two superuser and staff accounts are `svc-ansible` and `misnow1-admin`. Do not use them for daily work.
   `svc-ansible` owns the shared tags, correspondents and document types, and holds the Ansible token.
