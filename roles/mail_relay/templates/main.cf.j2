@@ -3,12 +3,13 @@
 
 myhostname = {{ mail_relay_hostname }}
 mydomain = {{ mail_relay_domain }}
-myorigin = $mydomain
+# Mail from this relay must name this host.
+myorigin = $myhostname
 inet_interfaces = all
 inet_protocols = ipv4
 
 mydestination = $myhostname, localhost.$mydomain, localhost
-relayhost = [smtp.gmail.com]:587
+relayhost = {{ mail_relay_upstream }}
 
 mynetworks = {{ mail_relay_mynetworks | join(', ') }}
 
@@ -24,6 +25,8 @@ smtpd_tls_key_file = {{ mail_relay_tls_cert_dir }}/privkey.pem
 smtpd_tls_security_level = may
 smtpd_tls_auth_only = yes
 
+# By default, Postfix does not rewrite the headers of mail from other hosts.
+local_header_rewrite_clients = permit_inet_interfaces, permit_mynetworks
 sender_canonical_maps = regexp:/etc/postfix/sender_canonical_regexp
 virtual_alias_maps = regexp:/etc/postfix/virtual_aliases_regexp
 

@@ -50,13 +50,58 @@
       loop_control:
         label: "{{ item.item }}"
 
-    - name: Mail relay | assert pdc-equivalent sender rewrite
-      ansible.builtin.shell: |
-        grep -q '2123studios.com' "{{ sender_rewrite }}"
-        grep -q 'home\\.2123studios\\.com' "{{ sender_rewrite }}"
-      args:
-        executable: /bin/bash
-      changed_when: false
+    - name: Mail relay | read the sender rewrite rule
+      ansible.builtin.set_fact:
+        rewrite_rule: >-
+          {{ (lookup('ansible.builtin.file', sender_rewrite).splitlines()
+              | reject('match', '^(#|$)') | first).split() }}
+
+    # The rule is a Postfix regexp map line: /pattern/ replacement-with-$N
+    - name: Mail relay | assert sender rewrite names the host
+      ansible.builtin.assert:
+        that:
+          - >-
+            (item.sender | regex_replace(
+              rewrite_rule[0][1:-1],
+              rewrite_rule[1] | regex_replace('[$]([0-9])', '\\\\\\1'))) == item.expected
+        fail_msg: "{{ item.sender }} does not become {{ item.expected }}"
+      loop:
+        - {sender: root@kif.home.2123studios.com, expected: root-kif@2123studios.com}
+        - {sender: root@home.2123studios.com, expected: root-home@2123studios.com}
+        - {sender: admin@auth.2123studios.com, expected: admin-auth@2123studios.com}
+        - {sender: someone@2123studios.com, expected: someone@2123studios.com}
+
+    - name: Mail relay | load role defaults
+      ansible.builtin.include_vars:
+        file: "{{ repo_root }}/roles/mail_relay/defaults/main.yml"
+
+    - name: Mail relay | render Postfix configuration
+      ansible.builtin.set_fact:
+        relay_main_cf: "{{ lookup('ansible.builtin.template', repo_root ~ '/roles/mail_relay/templates/main.cf.j2') }}"
+        relay_sasl_passwd: "{{ lookup('ansible.builtin.template', repo_root ~ '/roles/mail_relay/templates/sasl_passwd.j2') }}"
+        member_main_cf: "{{ lookup('ansible.builtin.template', repo_root ~ '/roles/domain_join/templates/postfix-main.cf.j2') }}"
+      vars:
+        ansible_managed: Ansible managed
+        ansible_fqdn: kif.home.2123studios.com
+        domain_name: home.2123studios.com
+        mail_relay_fallback_hostname: mail2.home.2123studios.com
+        vault_mail_relay_upstream_user: relay-user@example.com
+        vault_mail_relay_upstream_password: example-password
+
+    - name: Mail relay | assert relay names itself and rewrites member headers
+      ansible.builtin.assert:
+        that:
+          - relay_main_cf is search('(?m)^myorigin = [$]myhostname$')
+          - relay_main_cf is search('(?m)^local_header_rewrite_clients = permit_inet_interfaces, permit_mynetworks$')
+          - relay_main_cf is search('(?m)^relayhost = \[smtp\.fastmail\.com\]:587$')
+          - relay_sasl_passwd is search('(?m)^\[smtp\.fastmail\.com\]:587 +relay-user@example\.com:example-password$')
+
+    # With $myhostname in mydestination, root mail stays on the member without an error.
+    - name: Mail relay | assert members name themselves and relay root mail
+      ansible.builtin.assert:
+        that:
+          - member_main_cf is search('(?m)^myorigin = [$]myhostname$')
+          - member_main_cf is search('(?m)^mydestination = localhost[.][$]mydomain, localhost$')
 
     - name: Mail relay | assert certbot deploy hook supports Postfix reload
       ansible.builtin.shell: |
@@ -86,12 +131,14 @@
       changed_when: false
 
     - name: Mail relay | assert runbook and vault schema document slice
-      ansible.builtin.shell: |
-        grep -q 'mail.home.2123studios.com' "{{ runbook }}"
-        grep -q 'playbooks/mail-relay.yml' "{{ runbook }}"
-        grep -q 'vault_mail_gmail_user' "{{ vault_schema }}"
-        grep -q 'vault_mail_gmail_app_password' "{{ vault_schema }}"
-        grep -q 'vault_mail_default_recipient' "{{ vault_schema }}"
-      args:
-        executable: /bin/bash
-      changed_when: false
+      ansible.builtin.assert:
+        that:
+          - item.text in lookup('ansible.builtin.file', item.file)
+        fail_msg: "{{ item.file }} does not contain {{ item.text }}"
+      loop:
+        - {file: "{{ runbook }}", text: mail.home.2123studios.com}
+        - {file: "{{ runbook }}", text: playbooks/mail-relay.yml}
+        - {file: "{{ runbook }}", text: smtp.fastmail.com}
+        - {file: "{{ vault_schema }}", text: vault_mail_relay_upstream_user}
+        - {file: "{{ vault_schema }}", text: vault_mail_relay_upstream_password}
+        - {file: "{{ vault_schema }}", text: vault_mail_default_recipient}

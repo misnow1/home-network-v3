@@ -1,2 +1,3 @@
-# Replicate pdc /etc/postfix/sender_rewrite (regexp map).
-/^([^@]*)@([^\.]+)\.home\.2123studios\.com$/    $1-$2@2123studios.com
+# Put the host name into the local part: root@kif.home... becomes root-kif@...
+# The upstream accepts any address in 2123studios.com, but not the internal subdomains.
+/^([^@]+)@([^.@]+)\.(home\.)?2123studios\.com$/    $1-$2@2123studios.com

@@ -2,13 +2,13 @@
 
 Replace the legacy **pdc** internal→external SMTP relay. Outbound server mail (cron, alerts)
 relays through **native Postfix on dedicated Ubuntu VMs** at **`mail.home.2123studios.com`**
-(primary, kvm01) and **`mail2.home.2123studios.com`** (fallback, kif), forwarding to **Gmail**
-with pdc-equivalent sender rewrite rules.
+(primary, kvm01) and **`mail2.home.2123studios.com`** (fallback, kif), forwarding to **Fastmail**.
+The relay puts the name of the sending host in the `From` address.
 
 See also:
 
 - [certbot-runbook.md](certbot-runbook.md) — Dreamhost DNS-01 (same role as DCs)
-- [vault-schema.md](vault-schema.md) — Gmail app password variables
+- [vault-schema.md](vault-schema.md) — relay secrets
 - [production-runbook.md](production-runbook.md) — VM provisioning via `scripts/vm/vm-create.sh`
 
 ## Architecture
@@ -22,19 +22,38 @@ See also:
 | DNS MX (legacy) | Manual: `mail` and `pdc` host MX → mail (10) + mail2 (20); zone apex has no MX |
 | Member `relayhost` | Ansible `domain_join` role when `mail_relay_client_enabled: true` |
 | Member fallback | `smtp_fallback_relay` → `mail2` when primary unreachable |
-| Upstream | Gmail SMTP (`smtp.gmail.com:587`) with app password |
+| Upstream | Fastmail SMTP (`smtp.fastmail.com:587`, STARTTLS) with an app password |
 
-Sender rewrite (replicates pdc `/etc/postfix/sender_rewrite`):
+## Sender addresses
 
-```
-root@kif.home.2123studios.com  →  root-kif@2123studios.com  (envelope)
-```
+The `From` address of an automated message names the host that sent it.
+The relay rewrites the envelope sender and the `From` header.
+
+| Sender | Address after the relay |
+|---|---|
+| `root@kif.home.2123studios.com` | `root-kif@2123studios.com` |
+| `root@mail.home.2123studios.com` | `root-mail@2123studios.com` |
+| `admin@auth.2123studios.com` | `admin-auth@2123studios.com` |
+| `root@home.2123studios.com` | `root-home@2123studios.com` |
+
+`root-home` shows that a member still has an old Postfix configuration.
+Run `domain-join.yml --tags domain_mail_relay` on that member.
+
+The rewrite needs these settings:
+
+- Members and relays set `myorigin = $myhostname`.
+- Members do not list `$myhostname` in `mydestination`. If they do, `root` mail stays on the member.
+- The relay sets `local_header_rewrite_clients`, so that it also rewrites the headers of member mail.
+
+The upstream must accept all these addresses. Fastmail accepts them because the account has a
+catch-all alias, `*@2123studios.com`. If you remove that alias, the relay cannot send mail.
+A reply to one of these addresses arrives in Fastmail.
 
 Root mail delivery is centralized on the relay (`virtual_alias_maps`) — retire per-host
 `/root/.forward` files once aliases are verified. The alias regex matches `root@` at the
 apex domain (`root@home.2123studios.com`, produced by clients whose Postfix `myorigin` is
 `$mydomain`) as well as any host under it (`root@kif.home.2123studios.com`); both rewrite
-to `vault_mail_default_recipient`. Without the apex case, mail is relayed verbatim to Gmail,
+to `vault_mail_default_recipient`. Without the apex case, mail is relayed verbatim to the upstream,
 which bounces it (`NXDOMAIN` — `home.2123studios.com` has no public MX).
 
 ## Prerequisites
@@ -48,8 +67,8 @@ ssh pdc.home.2123studios.com 'sudo tar czf - /etc/postfix' > pdc-postfix-backup.
 2. Production vault (`inventories/production/group_vars/all/vault.yml`):
 
 ```yaml
-vault_mail_gmail_user: you@gmail.com
-vault_mail_gmail_app_password: "<app-password>"
+vault_mail_relay_upstream_user: you@example.com      # the Fastmail login
+vault_mail_relay_upstream_password: "<app-password>"   # SMTP access only
 vault_mail_default_recipient: you@gmail.com
 vault_dreamhost_api_key: "<dreamhost-api-key>"   # shared with DC certbot
 ```
@@ -176,7 +195,8 @@ echo "member smoke test $(date)" | mail -s "mail-relay member test" root
 Verify in Gmail:
 
 - Mail arrives at `vault_mail_default_recipient`
-- Envelope / headers reflect rewritten `@2123studios.com` sender
+- `From` and `Return-Path` name the sending host, such as `root-kif@2123studios.com`
+- `Authentication-Results` shows `dkim=pass` for `2123studios.com`
 
 **Failover smoke test** — stop Postfix on primary, then from a member:
 
@@ -212,6 +232,16 @@ ${PROD} playbooks/domain-join.yml --limit kif.home.2123studios.com --tags domain
 
 Internal mail relay runs on **mail.home.2123studios.com**. Legacy **pdc** is decommissioned.
 
+## Change the upstream
+
+1. Make sure that the new service accepts any address in `2123studios.com`.
+2. Set `mail_relay_upstream_host` and `mail_relay_upstream_port` in `group_vars/mail_relay/`.
+3. Set the two `vault_mail_relay_upstream_*` secrets.
+4. Converge `mail2`, send a test message through it, then converge `mail`.
+
+To go back to Gmail, revert the change that added Fastmail, then converge both relays.
+Keep the old Gmail secrets in the vault until you no longer need this.
+
 ## Apply order summary
 
 ```text
@@ -230,7 +260,8 @@ mechanism for Ansible-managed members.
 
 | Symptom | Check |
 |---|---|
-| Gmail rejects mail | Sender rewrite map; compare with pdc backup |
+| Fastmail rejects mail | `/var/log/mail.log`; the sender must be in `2123studios.com`; the catch-all alias must exist |
+| `From` shows `root-home` | Converge the member with `--tags domain_mail_relay` |
 | Connection refused on :587 | `systemctl status postfix`; UFW if enabled |
 | TLS errors | Run `certbot.yml` first; check `/etc/letsencrypt/live/` |
 | `mail-relay.yml` fails on cert | certbot must complete before Postfix converge |

@@ -2,11 +2,11 @@
 - name: Mail relay | Require vault secrets when enabled
   ansible.builtin.assert:
     that:
-      - mail_relay_gmail_user | length > 0
-      - mail_relay_gmail_app_password | length > 0
+      - mail_relay_upstream_user | length > 0
+      - mail_relay_upstream_password | length > 0
       - mail_relay_default_recipient | length > 0
     fail_msg: >-
-      Set vault_mail_gmail_user, vault_mail_gmail_app_password, and
+      Set vault_mail_relay_upstream_user, vault_mail_relay_upstream_password, and
       vault_mail_default_recipient in vault when converging mail relay hosts.
   when: mail_relay_enabled | bool
   no_log: true
@@ -64,7 +64,7 @@
   when: mail_relay_enabled | bool
   tags: [mail_relay]
 
-- name: Mail relay | Deploy Gmail SASL credentials
+- name: Mail relay | Deploy upstream SASL credentials
   ansible.builtin.template:
     src: sasl_passwd.j2
     dest: /etc/postfix/sasl_passwd

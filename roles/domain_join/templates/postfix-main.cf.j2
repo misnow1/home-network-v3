@@ -3,11 +3,13 @@
 
 myhostname = {{ ansible_fqdn | default(inventory_hostname) }}
 mydomain = {{ domain_name }}
-myorigin = $mydomain
+# Mail from this host must name this host.
+myorigin = $myhostname
 inet_interfaces = loopback-only
 inet_protocols = ipv4
 
-mydestination = $myhostname, localhost.$mydomain, localhost
+# $myhostname must not be here. Local delivery would then keep root mail on this host.
+mydestination = localhost.$mydomain, localhost
 
 relayhost = [{{ mail_relay_hostname }}]:587
 {% if mail_relay_fallback_hostname | length > 0 %}

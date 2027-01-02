@@ -106,6 +106,8 @@ notifier:
     disable_starttls: false
 ```
 
+The relay changes the sender address to `admin-auth@2123studios.com`. The display name stays.
+
 If primary mail is down, member hosts use Postfix fallback to `mail2`; Authelia on kif should
 still reach at least one relay on the LAN. For resilience when **both** relays are down,
 Authelia password-reset email simply fails until a relay returns (acceptable for this stack).
