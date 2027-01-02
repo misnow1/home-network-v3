@@ -39,7 +39,15 @@ The relay rewrites the envelope sender and the `From` header.
 `root-home` shows that a member still has an old Postfix configuration.
 Run `domain-join.yml --tags domain_mail_relay` on that member.
 That playbook does not include the domain controllers. If a domain controller shows `root-home`,
-set `myorigin = $myhostname` in its Postfix configuration by hand.
+edit its Postfix configuration by hand. Set **both** lines:
+
+```ini
+myorigin = $myhostname
+mydestination = localhost.$mydomain, localhost
+```
+
+If you set only `myorigin`, `root` mail can stay on the domain controller without an error.
+Reload Postfix, then send a test message to `root` and make sure that it arrives.
 
 The rewrite needs these settings:
 
@@ -215,8 +223,9 @@ Restore primary when done: `sudo systemctl start postfix` on mail.home.
 
 ## Step 5 — Cut over members
 
-Before you converge a member, run `postconf -h myhostname` on it. The result must end in
+Before you converge a member, run `hostname -f` on it. The result must end in
 `.home.2123studios.com`. If it does not, `root` mail does not reach you. Correct the host name first.
+After the converge, `postconf -h myhostname` must show the same name.
 
 After the cutover, update any Gmail filter that matches your own address as the sender.
 Make sure that the new messages do not go to spam.
