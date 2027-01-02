@@ -50,20 +50,21 @@
       loop_control:
         label: "{{ item.item }}"
 
+    # The map has one rule, a Postfix regexp line: /pattern/ replacement-with-$N
     - name: Mail relay | read the sender rewrite rule
       ansible.builtin.set_fact:
-        rewrite_rule: >-
+        rewrite_pattern: "{{ rule[0][1:-1] }}"
+        rewrite_replacement: >-
+          {{ rule[1] | regex_replace('[$]([0-9])', '\\\1') }}
+      vars:
+        rule: >-
           {{ (lookup('ansible.builtin.file', sender_rewrite).splitlines()
               | reject('match', '^(#|$)') | first).split() }}
 
-    # The rule is a Postfix regexp map line: /pattern/ replacement-with-$N
     - name: Mail relay | assert sender rewrite names the host
       ansible.builtin.assert:
         that:
-          - >-
-            (item.sender | regex_replace(
-              rewrite_rule[0][1:-1],
-              rewrite_rule[1] | regex_replace('[$]([0-9])', '\\\\\\1'))) == item.expected
+          - (item.sender | regex_replace(rewrite_pattern, rewrite_replacement)) == item.expected
         fail_msg: "{{ item.sender }} does not become {{ item.expected }}"
       loop:
         - {sender: root@kif.home.2123studios.com, expected: root-kif@2123studios.com}
