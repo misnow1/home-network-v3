@@ -19,7 +19,7 @@ See also:
 | Phone/laptop messaging (Signal, iMessage, WhatsApp, etc.) | BitTorrent / Transmission |
 | Light web browsing (bandwidth-capped) | Streaming media (YouTube, Netflix, Plex remote) |
 | On-LAN SSH; outbound SSH from VLAN 1 | OS / app-store update storms |
-| Pi-hole upstream DNS; mail → Gmail alerts | Cloud backup / restic offsite bulk |
+| Pi-hole upstream DNS; mail → Fastmail alerts | Cloud backup / restic offsite bulk |
 | Optional site-to-site VPN (rate-limited) | IoT cloud chatter; K8s image pulls |
 
 **Do not** load-balance primary ISP and 5G. Failover only.
@@ -65,7 +65,7 @@ whether that network may use the cellular backup:
 
 | Network | Subnet | Cellular failover | Why |
 |---|---|---|---|
-| VLAN 1 LAN | `192.168.1.0/24` | **Allow** | Phones/laptops (messaging, light web); DCs/Pi-hole upstream DNS; mail→Gmail |
+| VLAN 1 LAN | `192.168.1.0/24` | **Allow** | Phones/laptops (messaging, light web); DCs/Pi-hole upstream DNS; mail→Fastmail |
 | VLAN 2 IoT | `192.168.3.0/24` | **Deny** | Cloud keepalives and firmware pulls waste the plan; local IoT still works |
 | VLAN 3 Restricted | `192.168.5.0/24` | **Deny** | Isolated; no need |
 | VLAN 4 Docker edge | `192.168.7.0/24` | N/A | L2-only — no UniFi gateway ([adr/002-docker-edge-vlan.md](adr/002-docker-edge-vlan.md)) |
@@ -105,7 +105,7 @@ Device/IP fallthrough when categories miss Docker NAT:
 |---|---|
 | Messaging / VoIP / conferencing | Signal, iMessage, WhatsApp, Slack text, FaceTime audio |
 | DNS | Pi-hole → upstream (tiny); AD zones stay LAN |
-| Mail | mail/mail2 → Gmail (alerts, Authelia, NUT) |
+| Mail | mail/mail2 → Fastmail (alerts, Authelia, NUT) |
 | SSH / admin tools from VLAN 1 | Outbound and on-LAN admin |
 | Web | Limited browsing (pair with rate limits below) |
 
@@ -126,7 +126,7 @@ painful while chat and maps remain usable.
 local Plex/Paperless via LAN URLs, K8s east-west on VLAN 9, DHCP.
 
 **Should use cellular (small):** Phone messaging, light web on VLAN 1, Pi-hole
-recursion, mail relay → Gmail, optional rate-limited site-to-site VPN.
+recursion, mail relay → Fastmail, optional rate-limited site-to-site VPN.
 
 **Must not use cellular:** Transmission, Plex remote streaming, restic offsite,
 K8s image pulls, IoT cloud, large OS updates, bulk downloads.

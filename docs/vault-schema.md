@@ -69,8 +69,8 @@ Variables below are added as slices land. Placeholder exists for Slice 0.
 | `vault_svc_webdav_ldap_password` | 19+ | Password of AD account `svc-webdav-ldap` (read-only LDAP lookups for Paperless WebDAV); created by `samba_dc_ldap_readers` | production dc + kif |
 | `vault_paperless_initial_passwords` | 19+ | Map `{username: password}` used only when a Paperless user must be created | production kif |
 | `vault_paperless_pdf_passwords` | 19+ | List of passwords for encrypted PDFs, such as utility bills. The pre-consume script tries each one. Quote each value, as in `["00000"]` | production kif |
-| `vault_mail_gmail_user` | 16 | Gmail address for internal mail relay SASL auth | production only |
-| `vault_mail_gmail_app_password` | 16 | Gmail app password for relay smarthost | production only |
+| `vault_mail_relay_upstream_user` | 16 | Fastmail login for the mail relay smarthost | production only |
+| `vault_mail_relay_upstream_password` | 16 | Fastmail app password with SMTP access only | production only |
 | `vault_mail_default_recipient` | 16 | Delivery target for root@*.home.2123studios.com | production only |
 | `vault_nut_ups_local_mon_password` | 21 | NUT upsmon master password (local shutdown) | production only |
 | `vault_nut_ups_remote_mon_password` | 21 | NUT upsmon slave password (remote netclient) | production only |

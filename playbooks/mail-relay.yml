@@ -1,5 +1,5 @@
 ---
-# Converge internal SMTP relay (Postfix + Gmail smarthost).
+# Converge internal SMTP relay (Postfix + Fastmail smarthost).
 # Requires baseline.yml and certbot.yml on the same host first.
 #
 # Lab: not integrated in CI — production mail relay host only.

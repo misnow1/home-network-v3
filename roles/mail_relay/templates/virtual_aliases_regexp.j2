@@ -1,4 +1,4 @@
 # {{ ansible_managed }}
-# Match root@ at the apex domain (root@home.2123studios.com, from clients whose
-# myorigin is $mydomain) as well as any host under it (root@kif.home...).
+# Match root@ any host under the domain (root@kif.home...), and root@ at the apex
+# domain, which a client with myorigin = $mydomain still sends.
 /^root@(.+\.)?home\.2123studios\.com$/    {{ mail_relay_default_recipient }}

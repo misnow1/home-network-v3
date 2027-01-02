@@ -26,6 +26,10 @@ mail_relay_mynetworks:
   - 127.0.0.0/8
   - 192.168.1.0/24
 
+# Upstream smarthost. The default is Fastmail. Use a STARTTLS port.
+# mail_relay_upstream_host: smtp.fastmail.com
+# mail_relay_upstream_port: 587
+
 # mail_relay_manage_ufw: true
 # mail_relay_ufw_allow_cidrs:
 #   - 192.168.1.0/24
